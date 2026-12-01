@@ -1,0 +1,74 @@
+// Starts the real server over stdio with the MCP SDK client and checks the advertised tools.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import os from "node:os";
+import path from "node:path";
+import fs from "node:fs";
+import { fileURLToPath } from "node:url";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const WS = fs.mkdtempSync(path.join(os.tmpdir(), "adobe-mcp-test-"));
+
+async function listTools(env = {}) {
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: [path.join(ROOT, "server.mjs")],
+    env: { ...process.env, ADOBE_MCP_WORKSPACE: WS, ...env },
+    stderr: "pipe",
+  });
+  const client = new Client({ name: "test", version: "0.0.0" });
+  await client.connect(transport);
+  try {
+    const { tools } = await client.listTools();
+    const info = client.getServerVersion();
+    return { names: tools.map((t) => t.name).sort(), info, instructions: client.getInstructions() };
+  } finally {
+    await client.close();
+  }
+}
+
+test("full server advertises every tool set", async () => {
+  const { names, info, instructions } = await listTools();
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
+  assert.equal(info.version, pkg.version);
+  assert.ok(instructions && instructions.length > 100, "server instructions are sent");
+  for (const prefix of ["ae_", "ps_", "ai_", "ppro_", "ch_", "blender_", "substance_", "texture_", "vfx_", "knowledge_"])
+    assert.ok(names.some((n) => n.startsWith(prefix)), `missing ${prefix}* tools`);
+  assert.ok(names.includes("run_script") && names.includes("list_scripts") && names.includes("workflow_assets"));
+  assert.ok(names.length >= 41, `expected >= 41 tools, got ${names.length}`);
+});
+
+test("ADOBE_MCP_APPS limits the tool sets", async () => {
+  const { names } = await listTools({ ADOBE_MCP_APPS: "photoshop" });
+  assert.ok(names.some((n) => n.startsWith("ps_")));
+  for (const prefix of ["ae_", "ai_", "ppro_", "blender_", "substance_"])
+    assert.ok(!names.some((n) => n.startsWith(prefix)), `${prefix}* should be filtered out`);
+  assert.ok(names.includes("knowledge_search"), "knowledge tools are always on");
+});
+
+test("Character Animator pulls in Photoshop; Blender pulls in texture libraries", async () => {
+  const { names } = await listTools({ ADOBE_MCP_APPS: "ch,blender" });
+  assert.ok(names.includes("ch_build_puppet") && names.some((n) => n.startsWith("ps_")));
+  assert.ok(names.includes("blender_apply_texture") && names.includes("texture_search"));
+  assert.ok(!names.some((n) => n.startsWith("ae_")));
+});
+
+test("CLI --version and doctor --json run without an MCP client", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const v = execFileSync(process.execPath, [path.join(ROOT, "server.mjs"), "--version"], { encoding: "utf8" }).trim();
+  assert.match(v, /^\d+\.\d+\.\d+$/);
+  let out;
+  try {
+    out = execFileSync(process.execPath, [path.join(ROOT, "server.mjs"), "doctor", "--json"], {
+      encoding: "utf8",
+      env: { ...process.env, ADOBE_MCP_WORKSPACE: WS },
+    });
+  } catch (e) {
+    out = e.stdout; // exit 1 just means a check failed (e.g. on a runner without Adobe apps)
+  }
+  const report = JSON.parse(out);
+  assert.equal(report.version, v);
+  assert.ok(report.checks.length > 3);
+});

@@ -1,0 +1,57 @@
+[
+  {
+    "name": "adobe-after-effects-mcp",
+    "app": "After Effects",
+    "apps": "ae",
+    "pitch": "compositions, layers, keyframes, expressions, effects, text, frame previews and Render Queue output",
+    "keywords": ["after-effects", "adobe-after-effects", "after-effects-mcp", "motion-graphics", "animation", "expressions"],
+    "tryIt": [
+      "Create a 1920x1080 comp called Promo with a headline that slides in, then show me frame 30.",
+      "Add a wiggle expression to the selected layer's position and render the comp to my Desktop."
+    ]
+  },
+  {
+    "name": "photoshop-mcp",
+    "app": "Photoshop",
+    "apps": "ps",
+    "pitch": "documents, layers, selections, adjustments, filters, actions, inline previews and PNG/JPG/PSD export",
+    "keywords": ["photoshop", "adobe-photoshop", "photoshop-mcp", "image-editing", "photo-editing"],
+    "tryIt": [
+      "Turn the open photo into blueprint line art on a dark blue background and show me a preview.",
+      "Run my 'Web Export' action on the active document and save a layered PSD next to it."
+    ]
+  },
+  {
+    "name": "illustrator-mcp",
+    "app": "Illustrator",
+    "apps": "ai",
+    "pitch": "artboards, layers, paths, type, colour, inline previews and SVG/PNG/PDF export",
+    "keywords": ["illustrator", "adobe-illustrator", "illustrator-mcp", "vector", "svg"],
+    "tryIt": [
+      "List the artboards in the open document and export each one as an SVG.",
+      "Draw a 6-colour palette swatch row on a new artboard and show me a preview."
+    ]
+  },
+  {
+    "name": "character-animator-mcp",
+    "app": "Character Animator",
+    "apps": "ch,ps",
+    "pitch": "rig-ready puppet PSDs built in Photoshop with the full auto-rig layer taxonomy (eyes, pupils, blinks, brows, 14 mouth visemes, limbs)",
+    "keywords": ["character-animator", "adobe-character-animator", "character-animator-mcp", "puppet", "lip-sync"],
+    "tryIt": [
+      "Build a Character Animator puppet PSD for a cartoon fox with blinking eyes and all 14 visemes.",
+      "Show me the layer naming Character Animator needs to auto-rig a puppet."
+    ]
+  },
+  {
+    "name": "substance-painter-mcp",
+    "app": "Substance 3D Painter",
+    "apps": "substance,textures",
+    "pitch": "Python remote scripting: texture sets, layer stacks, mesh-map bakes and PBR texture export, plus free CC0 texture libraries",
+    "keywords": ["substance-painter", "substance-3d-painter", "substance-painter-mcp", "pbr", "texturing", "3d"],
+    "tryIt": [
+      "Bake mesh maps for every texture set, then export PBR Metallic Roughness maps to my workspace.",
+      "Find a free mossy rock texture on Poly Haven and download it at 2k."
+    ]
+  }
+]

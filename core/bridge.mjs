@@ -1,6 +1,7 @@
 // adobe-mcp core bridge: routes ExtendScript to each app.
-// AE/PS/AI: osascript (AppleScript DoScript / do javascript).
-// Premiere: command-file handoff to the mcp-bridge CEP panel.
+//   macOS   AE/PS/AI: osascript (AppleScript DoScript / do javascript).
+//   Windows AE: AfterFX.exe -r <file.jsx> (no COM server); PS/AI: COM DoJavaScriptFile via cscript.
+//   Both    Premiere: command-file handoff to the mcp-bridge CEP panel.
 import { execFile } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -8,55 +9,50 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { logError, matchError, hintBlock } from "../knowledge/knowledge.mjs";
 import { WORKSPACE } from "./workspace.mjs";
+import {
+  IS_WIN,
+  IS_MAC,
+  PLATFORM_LABEL,
+  macAppName,
+  aeExecutable,
+  runningAeExecutable,
+  COM_PROGIDS,
+  isAppRunning,
+  downscalePng as platformDownscale,
+} from "./platform.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const HARNESS = fs.readFileSync(path.join(__dirname, "harness.jsx"), "utf8");
+const COM_RUNNER = path.join(__dirname, "win", "run_com.js");
 
 export { WORKSPACE };
-export const PPRO_BRIDGE_DIR = path.join(WORKSPACE, "ppro-bridge");
+// The CEP panel cannot see ADOBE_MCP_WORKSPACE (it runs inside Premiere), so the command
+// folder is always ~/AdobeMCP/ppro-bridge, wherever the asset workspace lives.
+export const PPRO_BRIDGE_DIR = path.join(os.homedir(), "AdobeMCP", "ppro-bridge");
 fs.mkdirSync(PPRO_BRIDGE_DIR, { recursive: true });
 
 // ---------------------------------------------------------------------------
 // App registry
 // ---------------------------------------------------------------------------
 
-function findApp(dirPattern, fallback, envVar) {
-  if (process.env[envVar]) return process.env[envVar];
-  try {
-    const dirs = fs
-      .readdirSync("/Applications")
-      .filter((e) => dirPattern.test(e))
-      .sort();
-    if (dirs.length) {
-      const dir = dirs[dirs.length - 1];
-      if (dir.endsWith(".app")) return dir.replace(/\.app$/, "");
-      const inner = fs
-        .readdirSync(path.join("/Applications", dir))
-        .find((f) => f.endsWith(".app"));
-      if (inner) return inner.replace(/\.app$/, "");
-      return dir;
-    }
-  } catch {
-    /* fall through */
-  }
-  return fallback;
-}
+const AE_PREF_HINT =
+  ' Enable AE Preferences → Scripting & Expressions → "Allow Scripts to Write Files and Access Network".';
 
 export const APPS = {
   ae: {
     label: "After Effects",
-    bridge: "osascript",
-    appName: () => findApp(/^Adobe After Effects/i, "Adobe After Effects", "AE_APP_NAME"),
+    bridge: IS_WIN ? "afterfx" : "osascript",
+    appName: () => macAppName(/^Adobe After Effects/i, "Adobe After Effects", "AE_APP_NAME"),
     osa: (app, jsxPath) =>
       `tell application "${app}" to DoScript "$.evalFile('${jsxPath}')"`,
     undoGroup: true,
-    writePrefHint:
-      ' Enable AE Preferences → Scripting & Expressions → "Allow Scripts to Write Files and Access Network".',
+    writePrefHint: AE_PREF_HINT,
   },
   ps: {
     label: "Photoshop",
-    bridge: "osascript",
-    appName: () => findApp(/^Adobe Photoshop/i, "Adobe Photoshop 2026", "PS_APP_NAME"),
+    bridge: IS_WIN ? "com" : "osascript",
+    appName: () => macAppName(/^Adobe Photoshop/i, "Adobe Photoshop 2026", "PS_APP_NAME"),
+    progId: COM_PROGIDS.ps,
     osa: (app, jsxPath) =>
       `tell application "${app}" to do javascript "$.evalFile(new File('${jsxPath}'))"`,
     undoGroup: false,
@@ -64,8 +60,9 @@ export const APPS = {
   },
   ai: {
     label: "Illustrator",
-    bridge: "osascript",
-    appName: () => findApp(/^Adobe Illustrator/i, "Adobe Illustrator", "AI_APP_NAME"),
+    bridge: IS_WIN ? "com" : "osascript",
+    appName: () => macAppName(/^Adobe Illustrator/i, "Adobe Illustrator", "AI_APP_NAME"),
+    progId: COM_PROGIDS.ai,
     osa: (app, jsxPath) =>
       `tell application "${app}" to do javascript "$.evalFile(new File('${jsxPath}'))"`,
     undoGroup: false,
@@ -74,7 +71,7 @@ export const APPS = {
   ppro: {
     label: "Premiere Pro",
     bridge: "panel",
-    appName: () => findApp(/^Adobe Premiere Pro/i, "Adobe Premiere Pro 2026", "PPRO_APP_NAME"),
+    appName: () => macAppName(/^Adobe Premiere Pro/i, "Adobe Premiere Pro 2026", "PPRO_APP_NAME"),
     undoGroup: false,
     writePrefHint: "",
   },
@@ -84,12 +81,12 @@ export const APPS = {
 // Execution
 // ---------------------------------------------------------------------------
 
-function osascript(script, timeoutMs) {
+function exec(cmd, args, timeoutMs) {
   return new Promise((resolve, reject) => {
     execFile(
-      "osascript",
-      ["-e", script],
-      { timeout: timeoutMs, killSignal: "SIGKILL" },
+      cmd,
+      args,
+      { timeout: timeoutMs, killSignal: "SIGKILL", windowsHide: true },
       (err, stdout, stderr) => {
         if (err) {
           err.stderr = stderr;
@@ -100,17 +97,47 @@ function osascript(script, timeoutMs) {
   });
 }
 
+const osascript = (script, timeoutMs) => exec("osascript", ["-e", script], timeoutMs);
+
+/** Map a launcher failure to an actionable hint. Pure, so it is unit-tested on every OS. */
+export function launchFailureHint(app, err, timeoutMs, scriptPath) {
+  const msg = String(err.stderr || err.message || err);
+  if (err.killed || /timed?.?out/i.test(msg))
+    return ` Timed out after ${timeoutMs / 1000}s — ${app.label} may be showing a modal dialog, or raise timeout_seconds. Script kept: ${scriptPath}`;
+  // macOS AppleScript errors
+  if (/-600|isn.t running|can.t be found|-1728|-10810/i.test(msg))
+    return ` Is ${app.label} open? (Looked for app "${app.appName()}"; override with env var.)`;
+  if (/-1743|not authori[sz]ed/i.test(msg))
+    return ` macOS blocked Automation permission for ${app.label} — approve in System Settings → Privacy & Security → Automation.`;
+  // Windows COM errors (run_com.js prints COM_CREATE_FAILED / COM_CALL_FAILED 0x<hresult>)
+  if (/COM_CREATE_FAILED/.test(msg) && /800401f3|800a01ad|80040154/i.test(msg))
+    return ` ${app.label} is not registered for COM automation — is it installed? Run it once as a normal user, or set ${app.label === "Photoshop" ? "PS" : "AI"}_COM_PROGID (e.g. "Photoshop.Application.200").`;
+  if (/COM_CREATE_FAILED/.test(msg) && /80080005|800706ba|80010001/i.test(msg))
+    return ` ${app.label} did not answer COM — it may be starting up or showing a modal dialog. Try again once it is idle.`;
+  if (/COM_CREATE_FAILED/.test(msg) && /80070005/i.test(msg))
+    return ` Access denied: ${app.label} and this MCP client must run at the same privilege level (both normal, or both "Run as administrator").`;
+  if (/ENOENT/.test(msg) && /cscript/i.test(msg))
+    return " Windows Script Host (cscript.exe) is missing or disabled by policy; it is needed to reach Photoshop/Illustrator over COM.";
+  return "";
+}
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function writeHarnessed(appKey, userCode, resultPath, scriptPath) {
   const app = APPS[appKey];
   const undoOpen = app.undoGroup ? "app.beginUndoGroup('adobe-mcp');" : "";
   const undoClose = app.undoGroup ? "app.endUndoGroup();" : "";
-  const wrapped = HARNESS.replace(/__RESULT_PATH__/g, () => JSON.stringify(resultPath))
+  const wrapped = HARNESS.replace(/__RESULT_PATH__/g, () => jsxString(resultPath))
     .replace(/__USER_CODE__/g, () => userCode)
     .replace(/__UNDO_OPEN__/g, () => undoOpen)
     .replace(/__UNDO_CLOSE__/g, () => undoClose);
-  fs.writeFileSync(scriptPath, wrapped, "utf8");
+  // Windows ExtendScript reads BOM-less files in the ANSI code page; the BOM keeps non-ASCII user code intact.
+  fs.writeFileSync(scriptPath, (IS_WIN ? "\uFEFF" : "") + wrapped, "utf8");
+}
+
+/** JS string literal with non-ASCII escaped, so paths like C:\Users\José survive any file encoding. */
+export function jsxString(str) {
+  return JSON.stringify(String(str)).replace(/[\u007f-\uffff]/g, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
 }
 
 async function awaitResultFile(resultPath, timeoutMs, failMsg) {
@@ -163,27 +190,21 @@ export async function runJSX(appKey, userCode, timeoutMs = 120000) {
 async function runJSXInner(appKey, userCode, timeoutMs = 120000) {
   const app = APPS[appKey];
   if (!app) throw new Error(`Unknown app "${appKey}". Use: ${Object.keys(APPS).join(", ")}`);
+  if (!IS_MAC && !IS_WIN)
+    throw new Error(`Adobe apps need macOS or Windows; this server is running on ${PLATFORM_LABEL}. Blender and texture tools still work here.`);
   const stamp = `${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
   const resultPath = path.join(os.tmpdir(), `adobe_mcp_result_${appKey}_${stamp}.json`);
   const scriptPath = path.join(os.tmpdir(), `adobe_mcp_script_${appKey}_${stamp}.jsx`);
   writeHarnessed(appKey, userCode, resultPath, scriptPath);
 
-  if (app.bridge === "osascript") {
-    const appName = app.appName();
+  if (app.bridge === "osascript" || app.bridge === "com") {
     try {
-      await osascript(app.osa(appName, scriptPath), timeoutMs);
+      if (app.bridge === "osascript") await osascript(app.osa(app.appName(), scriptPath), timeoutMs);
+      else await exec("cscript.exe", ["//nologo", "//E:JScript", COM_RUNNER, app.progId(), scriptPath], timeoutMs);
     } catch (err) {
       fs.rmSync(resultPath, { force: true });
-      const msg = String(err.stderr || err.message || err);
-      let hint = "";
-      if (err.killed || /timed?.?out/i.test(msg)) {
-        hint = ` Timed out after ${timeoutMs / 1000}s — ${app.label} may be showing a modal dialog, or raise timeout_seconds. Script kept: ${scriptPath}`;
-      } else if (/-600|isn.t running|can.t be found|-1728|-10810/i.test(msg)) {
-        hint = ` Is ${app.label} open? (Looked for app "${appName}"; override with env var.)`;
-      } else if (/-1743|not authori[sz]ed/i.test(msg)) {
-        hint = ` macOS blocked Automation permission for ${app.label} — approve in System Settings → Privacy & Security → Automation.`;
-      }
-      throw new Error(`osascript failed: ${msg.trim()}.${hint}`);
+      const msg = String(err.stderr || err.message || err).trim();
+      throw new Error(`${app.bridge === "com" ? "COM" : "osascript"} call failed: ${msg}.${launchFailureHint(app, err, timeoutMs, scriptPath)}`);
     }
     const result = await awaitResultFile(
       resultPath,
@@ -194,12 +215,45 @@ async function runJSXInner(appKey, userCode, timeoutMs = 120000) {
     return result;
   }
 
+  if (app.bridge === "afterfx") {
+    // AfterFX.exe -r hands the file to the running instance. Whether it returns at once or waits
+    // for the script, the caller's timeout is measured on the result file, not the launcher.
+    // Prefer the running instance's own AfterFX.exe: -r on a different installed version would
+    // start a second After Effects.
+    const exe = (await runningAeExecutable()) || aeExecutable();
+    if (!exe)
+      throw new Error(
+        "After Effects not found under Program Files\\Adobe. Set AE_EXE to the full path of AfterFX.exe."
+      );
+    if ((await isAppRunning("ae")) === false)
+      throw new Error(`Is After Effects open? Start it (with a project, even the empty default) and retry. (Would launch: ${exe})`);
+    const started = Date.now();
+    try {
+      await exec(exe, ["-r", scriptPath], Math.min(timeoutMs, 30000));
+    } catch (err) {
+      // If AfterFX.exe -r waits for the script to finish, a long script outlives the launcher's
+      // timeout: keep waiting for the result file instead of failing.
+      if (!err.killed) {
+        fs.rmSync(resultPath, { force: true });
+        const msg = String(err.stderr || err.message || err).trim();
+        throw new Error(`AfterFX.exe -r failed: ${msg}.${launchFailureHint(app, err, timeoutMs, scriptPath)}`);
+      }
+    }
+    const result = await awaitResultFile(
+      resultPath,
+      Math.max(timeoutMs - (Date.now() - started), 15000),
+      `After Effects accepted the script but no result file appeared within ${timeoutMs / 1000}s. A modal dialog may be open.${app.writePrefHint} Script kept: ${scriptPath}`
+    );
+    fs.rmSync(scriptPath, { force: true });
+    return result;
+  }
+
   // panel bridge (Premiere)
   if (!pproPanelAlive()) {
     throw new Error(
-      "Premiere mcp-bridge panel is not running. In Premiere: Window → Extensions → MCP Bridge " +
-        "(requires the panel installed under ~/Library/Application Support/Adobe/CEP/extensions and " +
-        "PlayerDebugMode=1 for com.adobe.CSXS.11)."
+      "Premiere mcp-bridge panel is not running. In Premiere: Window → Extensions → MCP Bridge. " +
+        "Not in the menu? Run `npx @ajsmonty/adobe-mcp install` (copies the panel and enables PlayerDebugMode), " +
+        "restart Premiere, then check with `npx @ajsmonty/adobe-mcp doctor`."
     );
   }
   const cmdPath = path.join(PPRO_BRIDGE_DIR, `cmd_${stamp}.json`);
@@ -213,9 +267,5 @@ async function runJSXInner(appKey, userCode, timeoutMs = 120000) {
   return result;
 }
 
-// Small helper shared by preview tools: downscale a PNG with sips.
-export async function downscalePng(pngPath, maxWidth) {
-  await new Promise((resolve) =>
-    execFile("sips", ["-Z", String(maxWidth), pngPath], () => resolve())
-  );
-}
+// Shared by preview tools: downscale a PNG in place (sips on macOS, System.Drawing on Windows).
+export const downscalePng = platformDownscale;

@@ -14,7 +14,7 @@ function resolveWorkspace() {
   const fallback = path.join(os.homedir(), "AdobeMCP");
   let w = process.env.ADOBE_MCP_WORKSPACE;
   if (w && w.trim()) {
-    w = w.trim().replace(/^\$\{HOME\}/, os.homedir()).replace(/^~(?=\/|$)/, os.homedir());
+    w = w.trim().replace(/^\$\{HOME\}/, os.homedir()).replace(/^~(?=[\\/]|$)/, os.homedir());
     if (!w.includes("${") && path.isAbsolute(w)) {
       try {
         fs.mkdirSync(w, { recursive: true });

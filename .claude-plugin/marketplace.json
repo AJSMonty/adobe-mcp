@@ -1,0 +1,17 @@
+{
+  "name": "adobe-mcp",
+  "owner": { "name": "AJ Montgomery", "url": "https://github.com/AJSMonty" },
+  "metadata": {
+    "description": "Adobe Creative Cloud, Blender and Substance 3D Painter automation for Claude Code."
+  },
+  "plugins": [
+    {
+      "name": "adobe-mcp",
+      "source": "./",
+      "description": "MCP server + skill for After Effects, Photoshop, Illustrator, Premiere Pro, Character Animator, Blender and Substance 3D Painter (macOS + Windows).",
+      "version": "1.3.0",
+      "category": "design",
+      "keywords": ["adobe", "after-effects", "photoshop", "illustrator", "premiere-pro", "blender", "substance-3d-painter"]
+    }
+  ]
+}

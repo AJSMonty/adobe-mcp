@@ -1,0 +1,79 @@
+# Push a tag like v1.3.0 to publish everything:
+#   npm: @ajsmonty/adobe-mcp + the single-app packages (photoshop-mcp, illustrator-mcp, ...)
+#   GitHub release with the Claude Desktop .mcpb bundle
+#   MCP registry entry (server.json)
+# Needs one repository secret: NPM_TOKEN (an npm automation token with publish rights).
+# Re-running is safe: versions already on npm are skipped.
+name: release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: ci
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - run: npm ci
+      - name: Tag matches every manifest
+        run: node .github/scripts/check-versions.mjs "${{ github.ref_type == 'tag' && github.ref_name || '' }}"
+
+      - name: Publish @ajsmonty/adobe-mcp
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          V=$(node -p "require('./package.json').version")
+          if npm view "@ajsmonty/adobe-mcp@$V" version >/dev/null 2>&1; then
+            echo "@ajsmonty/adobe-mcp@$V already published"
+          else
+            npm publish --provenance --access public
+          fi
+
+      - name: Publish single-app packages
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          node packages/build.mjs
+          for d in packages/dist/*/; do
+            name=$(node -p "require('./$d/package.json').name"); ver=$(node -p "require('./$d/package.json').version")
+            if npm view "$name@$ver" version >/dev/null 2>&1; then echo "$name@$ver already published"; continue; fi
+            (cd "$d" && npm publish --provenance --access public)
+          done
+
+      - name: Build Claude Desktop bundle
+        run: |
+          V=$(node -p "require('./package.json').version")
+          npm ci --omit=dev
+          npx -y @anthropic-ai/mcpb@2.1.2 pack . "adobe-mcp-$V.mcpb"
+          echo "MCPB=adobe-mcp-$V.mcpb" >> "$GITHUB_ENV"
+
+      - name: GitHub release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$MCPB" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "$MCPB" --generate-notes --title "$GITHUB_REF_NAME"
+          fi
+
+      - name: Publish to the MCP registry
+        continue-on-error: true
+        run: |
+          curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz" | tar xz mcp-publisher
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish

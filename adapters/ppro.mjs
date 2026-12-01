@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { runJSX, downscalePng, pproPanelAlive } from "../core/bridge.mjs";
+import { findAdobeInstallDirs } from "../core/platform.mjs";
 
 export function register(server, { text, errText, registerAsset }) {
   server.registerTool(
@@ -204,9 +205,9 @@ return { time: t, width: fs2.videoFrameWidth, height: fs2.videoFrameHeight };`;
       try {
         let preset = preset_path;
         if (!preset) {
-          const roots = fs.readdirSync("/Applications").filter((d) => /^Adobe Premiere Pro/.test(d));
-          outer: for (const r of roots.sort().reverse()) {
-            const base = path.join("/Applications", r);
+          // Newest Premiere install first (/Applications on macOS, Program Files\Adobe on Windows).
+          const roots = findAdobeInstallDirs(/^Adobe Premiere Pro/i).reverse();
+          outer: for (const base of roots) {
             const stack = [base];
             while (stack.length) {
               const dir = stack.pop();

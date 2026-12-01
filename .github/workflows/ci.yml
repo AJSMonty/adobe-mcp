@@ -3,6 +3,7 @@ on:
   push:
     branches: [main, dev]
   pull_request:
+  workflow_call:
 
 jobs:
   check:
@@ -64,3 +65,49 @@ jobs:
             if (Math.abs(g.speed_mps - 1.293) > 0.01 || Math.abs(g.step_frames - 27.7) > 0.2) throw new Error(JSON.stringify(g));
             console.log('gait ok:', JSON.stringify(g));
           });"
+
+  test:
+    name: test (${{ matrix.os }}, node ${{ matrix.node }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+        node: [22]
+        include:
+          - os: ubuntu-latest
+            node: 18
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm ci
+      # Real server over stdio + platform helpers. On Windows this also drives the COM runner
+      # (cscript) and the System.Drawing PNG downscale; on macOS, sips.
+      - run: npm test
+      - name: CLI runs (doctor exits 1 only when a check fails)
+        shell: bash
+        run: |
+          node server.mjs --version
+          node server.mjs doctor || true
+
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Versions agree across manifests
+        run: node .github/scripts/check-versions.mjs
+      - name: Single-app packages build and start
+        run: |
+          node packages/build.mjs
+          npm pack --pack-destination /tmp
+          for d in packages/dist/*/; do
+            (cd "$d" && npm install --no-audit --no-fund /tmp/ajsmonty-adobe-mcp-*.tgz >/dev/null && node index.mjs --version)
+          done
+      - name: Claude Desktop bundle manifest is valid
+        run: npx -y @anthropic-ai/mcpb@2.1.2 validate manifest.json

@@ -2,3 +2,8 @@
 .github
 server.json
 *.log
+test/
+packages/
+.claude-plugin/
+skills/
+commands/
