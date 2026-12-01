@@ -4,10 +4,17 @@ on:
     branches: [main, dev]
   pull_request:
   workflow_call:
+    inputs:
+      skip_macos:
+        description: Skip the macOS jobs (the release sets this so a busy macOS queue can't block publishing)
+        type: boolean
+        default: false
 
 jobs:
   check:
-    runs-on: macos-latest
+    if: ${{ inputs.skip_macos != true }}
+    # macos-latest (macOS 26, Apple silicon) often queues past GitHub's 15-minute limit; the previous image has more capacity.
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -71,7 +78,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest, ubuntu-latest]
+        os: ${{ fromJSON(inputs.skip_macos == true && '["windows-latest","ubuntu-latest"]' || '["macos-15","windows-latest","ubuntu-latest"]') }}
         node: [22]
         include:
           - os: ubuntu-latest

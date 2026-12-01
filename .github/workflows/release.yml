@@ -1,4 +1,6 @@
-# Push a tag like v1.3.0 to publish everything:
+# Push a tag like v1.3.0 (or create a GitHub release) to publish everything. You can also run it
+# by hand from the Actions tab on main: it then publishes the version in package.json and attaches
+# the bundle to release v<version>, creating that release if it doesn't exist.
 #   npm: @ajsmonty/adobe-mcp + the single-app packages (photoshop-mcp, illustrator-mcp, ...)
 #   GitHub release with the Claude Desktop .mcpb bundle
 #   MCP registry entry (server.json)
@@ -17,6 +19,8 @@ permissions:
 jobs:
   ci:
     uses: ./.github/workflows/ci.yml
+    with:
+      skip_macos: true   # macOS tests run on every PR; a busy macOS queue shouldn't block publishing
 
   publish:
     needs: ci
@@ -61,14 +65,14 @@ jobs:
           echo "MCPB=adobe-mcp-$V.mcpb" >> "$GITHUB_ENV"
 
       - name: GitHub release
-        if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" "$MCPB" --clobber
+          TAG="v$(node -p "require('./package.json').version")"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$MCPB" --clobber
           else
-            gh release create "$GITHUB_REF_NAME" "$MCPB" --generate-notes --title "$GITHUB_REF_NAME"
+            gh release create "$TAG" "$MCPB" --generate-notes --title "$TAG" --target "$GITHUB_SHA"
           fi
 
       - name: Publish to the MCP registry
