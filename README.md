@@ -374,9 +374,11 @@ on macOS, Windows and Linux in CI. All merges to `main` and `dev` need maintaine
 protection + CODEOWNERS). Lessons for the knowledge base are the easiest high-value contribution.
 Read [SECURITY.md](SECURITY.md) before installing: this server runs scripts in your apps by design.
 
-Releases: bump the version in `package.json`, `manifest.json`, `server.json` and `.claude-plugin/*`
-(CI checks they agree), then push a `vX.Y.Z` tag. The release workflow publishes the npm packages,
-the `.mcpb` bundle and the MCP registry entry.
+Releases are automatic: bump the version in `package.json`, `manifest.json`, `server.json` and
+`.claude-plugin/*` in your PR (CI checks they agree) and merge it. Any merge to `main` whose version
+has no GitHub release yet publishes the npm packages, the `.mcpb` bundle and the MCP registry entry.
+Merges without a version bump publish nothing. To retry a release, run the **release** workflow
+from the Actions tab.
 
 ## License
 
