@@ -22,10 +22,14 @@
     "photoshop",
     "illustrator",
     "premiere-pro",
+    "character-animator",
     "extendscript",
     "creative-cloud",
     "blender",
-    "substance-3d-painter"
+    "substance-3d-painter",
+    "motion-graphics",
+    "video-editing",
+    "vfx"
   ],
   "server": {
     "type": "node",
