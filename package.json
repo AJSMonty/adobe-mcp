@@ -1,7 +1,7 @@
 {
   "name": "@ajsmonty/adobe-mcp",
-  "version": "1.2.0",
-  "description": "MCP server for After Effects, Photoshop, Illustrator, Premiere Pro, Character Animator, Blender and Substance 3D Painter: 41 tools for AI automation from Claude, Cursor or any MCP client (macOS)",
+  "version": "1.3.0",
+  "description": "MCP server for After Effects, Photoshop, Illustrator, Premiere Pro, Character Animator, Blender and Substance 3D Painter: 41 tools for AI automation from Claude, Cursor or any MCP client (macOS + Windows)",
   "type": "module",
   "bin": {
     "adobe-mcp": "server.mjs"
@@ -61,11 +61,13 @@
     "claude-desktop",
     "cursor",
     "ai-automation",
-    "macos"
+    "macos",
+    "windows"
   ],
   "mcpName": "io.github.AJSMonty/adobe-mcp",
   "files": [
     "server.mjs",
+    "cli/",
     "adapters/",
     "core/",
     "knowledge/",
@@ -79,5 +81,10 @@
   ],
   "publishConfig": {
     "access": "public"
+  },
+  "scripts": {
+    "test": "node --test",
+    "doctor": "node server.mjs doctor",
+    "build:aliases": "node packages/build.mjs"
   }
 }

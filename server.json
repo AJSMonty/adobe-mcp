@@ -1,17 +1,17 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.AJSMonty/adobe-mcp",
-  "description": "After Effects, Photoshop, Illustrator, Premiere Pro, Blender & Substance Painter MCP server (macOS)",
+  "description": "After Effects, Photoshop, Illustrator, Premiere Pro, Blender & Substance Painter MCP (Mac+Windows)",
   "repository": {
     "url": "https://github.com/AJSMonty/adobe-mcp",
     "source": "github"
   },
-  "version": "1.2.0",
+  "version": "1.3.0",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@ajsmonty/adobe-mcp",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "transport": {
         "type": "stdio"
       },

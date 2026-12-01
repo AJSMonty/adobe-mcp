@@ -3,3 +3,4 @@ node_modules/
 *.mcpb
 __pycache__/
 *.pyc
+packages/dist/

@@ -20,6 +20,15 @@ Additional notes:
 - The workspace (`~/AdobeMCP` by default) collects rendered assets, an error log
   (`error-log.jsonl`, includes failed script snippets) and learned lessons. Nothing from it is
   transmitted anywhere by this server.
+- **Telemetry is off by default.** It only runs when you set both `ADOBE_MCP_TELEMETRY=1` and an
+  endpoint (`ADOBE_MCP_TELEMETRY_URL`), and then sends only a random install id, version, OS/Node
+  version, enabled apps and per-tool call/error counts. No scripts, paths, names, arguments or results.
+- **Windows:** Photoshop and Illustrator are driven through their COM automation servers via
+  `cscript.exe`, and After Effects through `AfterFX.exe -r`. These run as your user; nothing is
+  elevated. `install` writes only to your user profile (`%APPDATA%\Adobe\CEP\extensions`,
+  `HKCU\Software\Adobe\CSXS.*`, and the MCP client config you name, keeping a `.bak`).
+- **macOS:** `install` writes the CEP panel to `~/Library/Application Support/Adobe/CEP/extensions`
+  and sets `PlayerDebugMode` in the `com.adobe.CSXS.*` user defaults.
 - **Outbound requests:** only the texture-library tools (`texture_search`, `texture_download`,
   `blender_apply_texture` / `blender_set_hdri` with a library id) make network calls, and only
   plain GETs to `api.polyhaven.com`, `ambientcg.com` and their download CDNs. They send search

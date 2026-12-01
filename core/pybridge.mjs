@@ -8,6 +8,7 @@
 // body, `result = <value>` comes back as JSON, stdout is captured, and exceptions report the
 // failing line of the user's code. Failures go through the same knowledge loop as ExtendScript.
 import { execFile } from "node:child_process";
+import { blenderCandidates, substanceLaunchHint } from "./platform.mjs";
 import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
@@ -81,18 +82,7 @@ async function withKnowledge(appKey, code, fn) {
 
 export function blenderExecutable() {
   if (process.env.BLENDER_PATH) return process.env.BLENDER_PATH;
-  const candidates = [
-    "/Applications/Blender.app/Contents/MacOS/Blender",
-    "C:\\Program Files\\Blender Foundation\\Blender\\blender.exe",
-  ];
-  try {
-    // Versioned installs, e.g. /Applications/Blender 4.5.app
-    for (const e of fs.readdirSync("/Applications").filter((d) => /^Blender.*\.app$/i.test(d)).sort().reverse())
-      candidates.push(path.join("/Applications", e, "Contents/MacOS/Blender"));
-  } catch {
-    /* not macOS */
-  }
-  return candidates.find((c) => fs.existsSync(c)) || "blender"; // fall back to PATH
+  return blenderCandidates().find((c) => fs.existsSync(c)) || "blender"; // fall back to PATH
 }
 
 /** True when the adobe-mcp Blender add-on is listening. */
@@ -218,7 +208,7 @@ async function painterPost(body, timeoutMs) {
       throw new Error(`Substance Painter did not answer within ${timeoutMs / 1000}s — a modal dialog may be open.`);
     throw new Error(
       `Cannot reach Substance 3D Painter remote scripting on 127.0.0.1:${PAINTER_PORT} (${e.cause?.code || e.message}). ` +
-        "Launch Painter with --enable-remote-scripting (macOS: open -a \"Adobe Substance 3D Painter\" --args --enable-remote-scripting)."
+        `Launch Painter with --enable-remote-scripting: ${substanceLaunchHint()}`
     );
   } finally {
     clearTimeout(t);

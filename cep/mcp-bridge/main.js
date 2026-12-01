@@ -1,5 +1,5 @@
 // adobe-mcp Premiere bridge panel.
-// Polls <workspace>/ppro-bridge for cmd_*.json files ({jsx: "/path/to/script.jsx"}),
+// Polls ~/AdobeMCP/ppro-bridge (fixed location: the panel cannot read the server env) for cmd_*.json files ({jsx: "/path/to/script.jsx"}),
 // evalFiles them in Premiere's ExtendScript engine (the harnessed JSX writes its own
 // result file), and maintains a heartbeat so the MCP server knows the panel is alive.
 (function () {
@@ -36,7 +36,7 @@
       if (!cmd || !cmd.jsx) continue;
       count++;
       countEl.textContent = String(count);
-      lastEl.textContent = "last: " + cmd.jsx.split("/").pop();
+      lastEl.textContent = "last: " + cmd.jsx.split(/[\\/]/).pop();
       var esc = cmd.jsx.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
       window.__adobe_cep__.evalScript("$.evalFile(new File('" + esc + "'))", function (r) {
         if (r === "EvalScript error.") {

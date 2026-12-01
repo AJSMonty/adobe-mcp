@@ -1,0 +1,203 @@
+// `doctor`: one command that answers "why isn't it working?" for every app.
+import fs from "node:fs";
+import net from "node:net";
+import os from "node:os";
+import path from "node:path";
+import {
+  IS_WIN,
+  IS_MAC,
+  PLATFORM_LABEL,
+  findAdobeInstallDirs,
+  aeExecutable,
+  cepExtensionsDir,
+  CSXS_VERSIONS,
+  runningProcesses,
+  isAppRunning,
+  blenderCandidates,
+  substanceLaunchHint,
+  run,
+} from "../core/platform.mjs";
+import { PANEL_ID } from "./install.mjs";
+import { PKG } from "./index.mjs";
+
+const APPS = [
+  { key: "ae", label: "After Effects", pattern: /^Adobe After Effects/i },
+  { key: "ps", label: "Photoshop", pattern: /^Adobe Photoshop/i },
+  { key: "ai", label: "Illustrator", pattern: /^Adobe Illustrator/i },
+  { key: "ppro", label: "Premiere Pro", pattern: /^Adobe Premiere Pro/i },
+  { key: "ch", label: "Character Animator", pattern: /^Adobe Character Animator/i },
+  { key: "substance", label: "Substance 3D Painter", pattern: /^Adobe Substance 3D Painter/i },
+];
+
+function portOpen(port, timeoutMs = 400) {
+  return new Promise((resolve) => {
+    const s = net.createConnection({ host: "127.0.0.1", port });
+    const done = (v) => {
+      s.destroy();
+      resolve(v);
+    };
+    s.setTimeout(timeoutMs, () => done(false));
+    s.once("connect", () => done(true));
+    s.once("error", () => done(false));
+  });
+}
+
+/** AE stores "Allow Scripts to Write Files" in its Prefs.txt; true/false, or null if no prefs found. */
+export function aeScriptingPref(home = os.homedir(), env = process.env) {
+  const base = IS_WIN
+    ? path.join(env.APPDATA || path.join(home, "AppData", "Roaming"), "Adobe", "After Effects")
+    : path.join(home, "Library", "Preferences", "Adobe", "After Effects");
+  let versions = [];
+  try {
+    versions = fs.readdirSync(base).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  } catch {
+    return null;
+  }
+  for (const v of versions.reverse()) {
+    let files = [];
+    try {
+      files = fs.readdirSync(path.join(base, v)).filter((f) => /Prefs\.txt$/i.test(f) && !/indep/i.test(f));
+    } catch {
+      continue;
+    }
+    for (const f of files) {
+      const txt = fs.readFileSync(path.join(base, v, f), "utf8");
+      const m = txt.match(/"Pref_SCRIPTING_FILE_NETWORK_SECURITY"\s*=\s*0?(\d)/);
+      if (m) return { version: v, enabled: m[1] === "1" };
+    }
+  }
+  return null;
+}
+
+async function playerDebugMode() {
+  const on = [];
+  for (const v of CSXS_VERSIONS) {
+    if (IS_MAC) {
+      const r = await run("defaults", ["read", `com.adobe.CSXS.${v}`, "PlayerDebugMode"]);
+      if (r.ok && r.stdout.trim() === "1") on.push(v);
+    } else if (IS_WIN) {
+      const r = await run("reg", ["query", `HKCU\\Software\\Adobe\\CSXS.${v}`, "/v", "PlayerDebugMode"]);
+      if (r.ok && /PlayerDebugMode\s+REG_SZ\s+1/i.test(r.stdout)) on.push(v);
+    }
+  }
+  return on;
+}
+
+export async function doctor(flags) {
+  const checks = [];
+  const add = (status, area, message, fix) => checks.push({ status, area, message, ...(fix ? { fix } : {}) });
+
+  // --- environment -------------------------------------------------------
+  add("ok", "adobe-mcp", `version ${PKG.version}, Node ${process.versions.node}, ${PLATFORM_LABEL} ${os.release()}`);
+  const major = Number(process.versions.node.split(".")[0]);
+  if (major < 18) add("fail", "node", `Node ${process.versions.node} is too old`, "Install Node 18 or newer from nodejs.org.");
+  if (!IS_MAC && !IS_WIN)
+    add("warn", "platform", `${PLATFORM_LABEL}: Adobe apps are unavailable here; Blender and texture tools still work.`);
+
+  const { WORKSPACE } = await import("../core/workspace.mjs");
+  try {
+    fs.accessSync(WORKSPACE, fs.constants.W_OK);
+    add("ok", "workspace", WORKSPACE);
+  } catch {
+    add("fail", "workspace", `${WORKSPACE} is not writable`, "Set ADOBE_MCP_WORKSPACE to a writable folder.");
+  }
+
+  // --- Adobe apps ---------------------------------------------------------
+  const procs = await runningProcesses();
+  const installed = {};
+  for (const app of APPS) {
+    const dirs = IS_MAC || IS_WIN ? findAdobeInstallDirs(app.pattern) : [];
+    installed[app.key] = dirs.length > 0;
+    if (!dirs.length) {
+      add("info", app.label, "not installed (tools for it will report that when called)");
+      continue;
+    }
+    const running = await isAppRunning(app.key, procs);
+    add("ok", app.label, `${path.basename(dirs[dirs.length - 1])}${running ? ", running" : ", not running"}`);
+  }
+
+  if (installed.ae) {
+    if (IS_WIN && !aeExecutable())
+      add("fail", "After Effects", "AfterFX.exe not found", "Set AE_EXE to the full path of AfterFX.exe.");
+    const pref = aeScriptingPref();
+    if (pref?.enabled === false)
+      add(
+        "fail",
+        "After Effects",
+        `"Allow Scripts to Write Files and Access Network" is off (prefs ${pref.version})`,
+        "AE → Preferences → Scripting & Expressions → tick it, then restart AE."
+      );
+    else if (pref?.enabled) add("ok", "After Effects", `scripting file access enabled (prefs ${pref.version})`);
+    else add("warn", "After Effects", "could not read AE prefs to confirm scripting file access", "Make sure Preferences → Scripting & Expressions → \"Allow Scripts to Write Files and Access Network\" is ticked.");
+  }
+
+  if (installed.ppro) {
+    const panel = path.join(cepExtensionsDir(), PANEL_ID);
+    if (fs.existsSync(path.join(panel, "CSXS", "manifest.xml"))) add("ok", "Premiere panel", `installed at ${panel}`);
+    else add("fail", "Premiere panel", "MCP Bridge CEP panel not installed", `Run: npx -y ${PKG.name} install`);
+    const dbg = await playerDebugMode();
+    if (dbg.length) add("ok", "Premiere panel", `PlayerDebugMode on for CSXS ${dbg.join(", ")}`);
+    else add("fail", "Premiere panel", "PlayerDebugMode is off, so Premiere will not load the unsigned panel", `Run: npx -y ${PKG.name} install`);
+    const { pproPanelAlive } = await import("../core/bridge.mjs");
+    if (pproPanelAlive()) add("ok", "Premiere panel", "panel is running (heartbeat fresh)");
+    else add("info", "Premiere panel", "panel not running", "In Premiere: Window → Extensions → MCP Bridge.");
+  }
+
+  if (IS_MAC && (installed.ae || installed.ps || installed.ai))
+    add(
+      "info",
+      "macOS Automation",
+      "the first tool call per app (and per MCP client) asks for Automation permission: click Allow",
+      "If you clicked Don't Allow: System Settings → Privacy & Security → Automation → enable the Adobe app under your MCP client."
+    );
+  if (IS_WIN && (installed.ps || installed.ai)) {
+    const cs = await run("cscript.exe", ["//nologo", "//?"]);
+    if (cs.ok || /usage/i.test(cs.stdout + cs.stderr)) add("ok", "Windows COM", "cscript.exe available for Photoshop/Illustrator COM");
+    else add("fail", "Windows COM", "cscript.exe (Windows Script Host) is unavailable", "Ask IT to allow Windows Script Host; it is needed for Photoshop/Illustrator.");
+    add("info", "Windows COM", "run the Adobe apps and your MCP client at the same privilege level (both normal, or both as administrator)");
+  }
+
+  // --- 3D ------------------------------------------------------------------
+  const blender = process.env.BLENDER_PATH || blenderCandidates().find((c) => fs.existsSync(c));
+  if (blender) add("ok", "Blender", `background mode: ${blender}`);
+  else add("info", "Blender", "no install found in the default locations", "Install Blender, put it on PATH, or set BLENDER_PATH.");
+  const bport = Number(process.env.BLENDER_MCP_PORT || 9877);
+  if (await portOpen(bport)) add("ok", "Blender", `live add-on answering on 127.0.0.1:${bport}`);
+  else add("info", "Blender", `live add-on not answering on :${bport}`, "Optional: install bridges/blender/adobe_mcp_bridge.py as a Blender add-on.");
+  const sport = Number(process.env.SUBSTANCE_PAINTER_PORT || 60041);
+  if (await portOpen(sport)) add("ok", "Substance Painter", `remote scripting answering on :${sport}`);
+  else if (installed.substance)
+    add("info", "Substance Painter", `remote scripting not answering on :${sport}`, `Start Painter with: ${substanceLaunchHint()}`);
+
+  // --- live round trip ------------------------------------------------------
+  if (flags.live) {
+    const { runJSX } = await import("../core/bridge.mjs");
+    for (const [key, label, code] of [
+      ["ae", "After Effects", "return app.version;"],
+      ["ps", "Photoshop", "return app.version;"],
+      ["ai", "Illustrator", "return app.version;"],
+    ]) {
+      if (!installed[key] || !(await isAppRunning(key, procs))) continue;
+      try {
+        const v = await runJSX(key, code, 20000);
+        add("ok", `${label} live`, `script round trip OK (version ${v})`);
+      } catch (e) {
+        add("fail", `${label} live`, String(e.message).split("\n")[0]);
+      }
+    }
+  }
+
+  // --- report ------------------------------------------------------------------
+  if (flags.json) console.log(JSON.stringify({ version: PKG.version, platform: process.platform, checks }, null, 2));
+  else {
+    const tag = { ok: "[ OK ]", warn: "[WARN]", fail: "[FAIL]", info: "[ -- ]" };
+    for (const c of checks) {
+      console.log(`${tag[c.status]} ${c.area}: ${c.message}`);
+      if (c.fix && c.status !== "ok") console.log(`         → ${c.fix}`);
+    }
+    const fails = checks.filter((c) => c.status === "fail").length;
+    console.log(fails ? `\n${fails} problem(s) found.` : "\nNo problems found.");
+    if (!flags.live) console.log(`Tip: with the apps open, run \`npx -y ${PKG.name} doctor --live\` for a real round trip.`);
+  }
+  return checks.some((c) => c.status === "fail") ? 1 : 0;
+}

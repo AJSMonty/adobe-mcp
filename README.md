@@ -1,17 +1,206 @@
-# adobe-mcp — Adobe Creative Cloud MCP server (macOS)
+# adobe-mcp: AI automation for After Effects, Photoshop, Illustrator, Premiere Pro, Blender & Substance Painter
 
-Drives After Effects, Photoshop, Illustrator, Premiere Pro (and Character Animator puppet authoring) from Claude, plus Blender and Substance 3D Painter for 3D look-dev and cinematic animation. See ROADMAP.md for the full tool matrix and what is next.
-Bridge: MCP client → this server → AppleScript `DoScript` → AE → temp result file → back.
+[![npm](https://img.shields.io/npm/v/@ajsmonty/adobe-mcp.svg)](https://www.npmjs.com/package/@ajsmonty/adobe-mcp)
+[![npm downloads](https://img.shields.io/npm/dm/@ajsmonty/adobe-mcp.svg)](https://www.npmjs.com/package/@ajsmonty/adobe-mcp)
+[![platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-lightgrey.svg)](#platform-support)
+[![MCP](https://img.shields.io/badge/MCP-stdio%20server-5fd3c6.svg)](https://modelcontextprotocol.io/)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+One MCP server that lets Claude, Cursor or any MCP client work inside **After Effects, Photoshop,
+Illustrator, Premiere Pro and Character Animator**, plus **Blender** and **Substance 3D Painter**, on
+**macOS and Windows**. 41 tools, full scripting access in every app, inline previews so the model
+can see its work, and hand-offs that move assets from one app to the next.
+
+```bash
+npx -y @ajsmonty/adobe-mcp install --client claude-desktop   # or cursor, windsurf, claude-code
+```
+
+## Why it's different
+
+- **One server for the whole pipeline.** Most Adobe MCP servers cover a single app. This one carries
+  a shot from Illustrator vectors to a Photoshop puppet, an After Effects comp, a Premiere edit and a
+  Blender/Substance 3D pass, with a shared asset registry so each app picks up where the last stopped.
+- **Apps nobody else covers.** Character Animator puppets (full auto-rig taxonomy, 14 visemes),
+  Blender (live or headless) and Substance 3D Painter (bake + PBR export).
+- **It learns.** A knowledge base of real scripting gotchas is attached to every failed script
+  automatically, and agents add new lessons as they solve them.
+- **It looks before it moves on.** Preview tools return images inline, so the model checks each
+  step visually instead of guessing.
+- **Free CC0 assets built in.** Search and download Poly Haven / ambientCG textures and HDRIs and wire
+  them into Blender materials in one call.
+
+## Supported apps
+
+| App | Tools | How it connects (macOS) | How it connects (Windows) |
+|---|---|---|---|
+| After Effects | `ae_*` (4) | AppleScript `DoScript` | `AfterFX.exe -r` |
+| Photoshop | `ps_*` (5) | AppleScript `do javascript` | COM `DoJavaScriptFile` |
+| Illustrator | `ai_*` (4) | AppleScript `do javascript` | COM `DoJavaScriptFile` |
+| Premiere Pro | `ppro_*` (6) | MCP Bridge CEP panel | MCP Bridge CEP panel |
+| Character Animator | `ch_*` (2) | puppet PSDs via Photoshop | puppet PSDs via Photoshop |
+| Blender | `blender_*` (6) | Python add-on socket or headless | Python add-on socket or headless |
+| Substance 3D Painter | `substance_*` (4) | remote scripting (HTTP) | remote scripting (HTTP) |
+| Poly Haven / ambientCG | `texture_*` (2) | HTTPS | HTTPS |
+
+Only need one app? There are single-app editions with the same code:
+[`adobe-after-effects-mcp`](https://www.npmjs.com/package/adobe-after-effects-mcp),
+[`photoshop-mcp`](https://www.npmjs.com/package/photoshop-mcp),
+[`illustrator-mcp`](https://www.npmjs.com/package/illustrator-mcp),
+[`character-animator-mcp`](https://www.npmjs.com/package/character-animator-mcp),
+[`substance-painter-mcp`](https://www.npmjs.com/package/substance-painter-mcp).
+Or limit this package with `ADOBE_MCP_APPS=ae,ps` (keeps the tool list short for the model).
+
+## Try saying
+
+- *"Create a 1920x1080 comp called Promo with a headline that slides in, then show me frame 30."*
+- *"Turn the open photo into blueprint line art on a dark blue background and show me a preview."*
+- *"Export every artboard in the Illustrator file as SVG, then bring the logo into After Effects as a layered comp."*
+- *"Build a Character Animator puppet PSD for a cartoon fox with blinking eyes and all 14 visemes."*
+- *"Import the AE comp into my Premiere sequence, reframe it vertical for Reels and export an H.264."*
+- *"Plan a shot of a photo-real dinosaur walking past the camera, texture it with a free scale material and composite it over my plate."*
+
+## Install
+
+You need the Adobe apps you want to drive (and/or Blender, Substance 3D Painter).
+In After Effects, turn on **Preferences → Scripting & Expressions → "Allow Scripts to Write Files and
+Access Network"**.
+
+### Claude Desktop: one click (no Node needed)
+
+Download `adobe-mcp-x.y.z.mcpb` from [Releases](https://github.com/AJSMonty/adobe-mcp/releases) and
+double-click it (or drag it onto Settings → Extensions). Works on macOS and Windows.
+
+**Upgrading?** Uninstall the old version first (Settings → Extensions → Adobe Creative Cloud → Uninstall):
+in-place installs can leave stale files behind.
+
+### Claude Code plugin
+
+```
+/plugin marketplace add AJSMonty/adobe-mcp
+/plugin install adobe-mcp@adobe-mcp
+```
+
+Adds the server, a skill with the working rules, and `/adobe-doctor`. The skill alone also installs
+with `npx skills add AJSMonty/adobe-mcp`.
+
+### Any MCP client: one command
+
+Node 18+ installed system-wide ([nodejs.org](https://nodejs.org); on macOS GUI apps often cannot see
+nvm-managed installs):
+
+```bash
+npx -y @ajsmonty/adobe-mcp install --client claude-desktop
+```
+
+`--client` accepts `claude-desktop`, `cursor`, `windsurf` or `claude-code`. If Premiere Pro is
+installed it also sets up the Premiere panel (below). Add `--apps ae,ps` to register only some apps, `--no-panel` to skip the panel,
+`--dry-run` to see what it would change. Existing configs are merged, with a `.bak` copy kept.
+
+### Any MCP client: by hand
+
+It's a standard stdio server. macOS/Linux config:
+
+```json
+{
+  "mcpServers": {
+    "adobe": { "command": "npx", "args": ["-y", "@ajsmonty/adobe-mcp"] }
+  }
+}
+```
+
+Windows: GUI apps can't start `npx` directly, so go through `cmd`:
+
+```json
+{
+  "mcpServers": {
+    "adobe": { "command": "cmd", "args": ["/c", "npx", "-y", "@ajsmonty/adobe-mcp"] }
+  }
+}
+```
+
+| Client | Where the config goes |
+|---|---|
+| Claude Code | `claude mcp add --scope user adobe -- npx -y @ajsmonty/adobe-mcp` (Windows: `... -- cmd /c npx -y @ajsmonty/adobe-mcp`) |
+| Claude Desktop | Settings → Developer → Edit Config (`claude_desktop_config.json`), then fully quit and reopen |
+| Cursor | `~/.cursor/mcp.json` or `.cursor/mcp.json`; use Agent mode |
+| VS Code (Copilot agent mode) | `.vscode/mcp.json`: `{"servers": {"adobe": {"type": "stdio", "command": "npx", "args": ["-y", "@ajsmonty/adobe-mcp"]}}}` |
+| Windsurf | `~/.codeium/windsurf/mcp_config.json` |
+| Anything else | run `npx -y @ajsmonty/adobe-mcp` over stdio |
+
+### From source (contributors)
+
+```bash
+git clone https://github.com/AJSMonty/adobe-mcp.git && cd adobe-mcp && npm install && npm test
+# point your client at: node /path/to/adobe-mcp/server.mjs
+```
+
+## Set up each app
+
+| App | One-time setup |
+|---|---|
+| After Effects | Turn on "Allow Scripts to Write Files and Access Network" (above). AE must be open with a project (the empty default is fine). |
+| Photoshop, Illustrator | Nothing. macOS asks for Automation permission on first use: click Allow. |
+| Premiere Pro | `npx -y @ajsmonty/adobe-mcp install` copies the MCP Bridge panel and enables `PlayerDebugMode`; restart Premiere and open Window → Extensions → MCP Bridge. Keep the panel open. |
+| Character Animator | Nothing: puppets are built in Photoshop, then opened in Character Animator. |
+| Blender | Background mode works out of the box. For live mode, install `bridges/blender/adobe_mcp_bridge.py` as an add-on. |
+| Substance 3D Painter | Start it with `--enable-remote-scripting` (see the 3D section). |
+
+### Check everything with `doctor`
+
+```bash
+npx -y @ajsmonty/adobe-mcp doctor          # what's installed, running and configured
+npx -y @ajsmonty/adobe-mcp doctor --live   # also runs a one-line script in each open app
+```
+
+It checks Node, the workspace folder, every Adobe app, AE's scripting preference, the Premiere panel
+and `PlayerDebugMode`, COM availability on Windows, Blender and Substance, and prints the fix for
+anything that fails. `--json` gives machine-readable output.
 
 ## Tools
 
-| Tool | Purpose |
+| Tool | What it does |
 |---|---|
-| `run_extendscript` | Run arbitrary JSX; `return <value>` comes back as JSON. Auto undo-grouped. |
-| `get_project_state` | Project item tree, or one comp's layers in detail (`comp_name`). |
-| `save_frame` | Render a comp frame to PNG, returned inline so Claude can *see* its work. |
-| `list_ae_scripts` | List `.jsx`/`.jsxbin` tools in `scripts/` with descriptions from header comments. |
-| `run_ae_script` | Execute a library script, like File → Scripts → Run Script File. |
+| `ae_run_extendscript` | Run any ExtendScript in After Effects; `return <value>` comes back as JSON. Undo-grouped. |
+| `ae_get_state` | Project tree (comps, footage, folders), or one comp's layers in detail. |
+| `ae_save_frame` | Render one comp frame and return it inline. |
+| `ae_render_comp` | Queue a comp in the Render Queue and render it to disk. |
+| `ps_run_extendscript` | Run any ExtendScript in Photoshop. |
+| `ps_get_state` | Open documents and the active document's full layer tree. |
+| `ps_save_preview` | Flattened PNG preview of the active document, inline. |
+| `ps_export` | Export the active document to PNG, JPG or layered PSD. |
+| `ps_run_action` | Play a recorded action from an action set. |
+| `ai_run_extendscript` | Run any ExtendScript in Illustrator. |
+| `ai_get_state` | Artboards, layers with item counts, text frames. |
+| `ai_save_preview` | PNG preview of an artboard, inline. |
+| `ai_export` | Export to SVG, PNG or PDF, or save a layered `.ai` for After Effects. |
+| `ppro_run_extendscript` | Run ExtendScript in Premiere via the MCP Bridge panel. |
+| `ppro_get_state` | Project, bins, sequences with track and clip inventory. |
+| `ppro_import_media` | Import files into the project or a named bin. |
+| `ppro_import_ae_comp` | Dynamic-Link After Effects comps into the project (no intermediate render). |
+| `ppro_save_frame` | Render one frame of the active sequence, inline. |
+| `ppro_export_sequence` | Render the active sequence with an `.epr` preset (Match Source H.264 by default). |
+| `ch_taxonomy` | The layer naming Character Animator auto-rigs from. |
+| `ch_build_puppet` | Build a rig-ready puppet PSD in Photoshop (head, brows, eyes, 14 visemes, limbs). |
+| `blender_run_python` | Run `bpy` code live in Blender or in a headless Blender. |
+| `blender_get_state` | Scene summary: frames, fps, engine, camera, passes, objects. |
+| `blender_render_frame` | Render a preview frame through the scene camera, inline. |
+| `blender_render_animation` | Render the frame range with the scene's output settings. |
+| `blender_apply_texture` | Build a PBR material from a library asset or local maps and assign it. |
+| `blender_set_hdri` | Light the scene with a library or local HDRI. |
+| `substance_run_python` | Run Python in Substance 3D Painter. |
+| `substance_get_state` | Texture sets, resolutions, stacks, channels, layers. |
+| `substance_bake_mesh_maps` | Bake mesh maps (normal, AO, curvature, ...). |
+| `substance_export_textures` | Export PBR maps with a preset. |
+| `texture_search` | Search Poly Haven and ambientCG (CC0) for textures or HDRIs. |
+| `texture_download` | Download an asset at 1k–8k into a local cache with normalised map names. |
+| `vfx_plan_creature_shot` | Turn a creature-shot brief into physics-based timing and the ordered tool calls. |
+| `workflow_assets` | The shared cross-app asset registry. |
+| `handoff_import_to_ae` | Import a file into AE (layered PSD/AI become comps). |
+| `handoff_place_in_ps` | Place an image or vector file as a layer in Photoshop. |
+| `list_scripts` | List the per-app script library with descriptions. |
+| `run_script` | Run a library script in its app, with parameters. |
+| `knowledge_search` | Search the scripting lessons and gotchas. |
+| `knowledge_add` | Record a new lesson so future sessions benefit. |
 
 ## 3D & cinematic VFX pipeline (Blender + Substance 3D Painter)
 
@@ -21,30 +210,11 @@ blocking to final composite:
 ```
                   ┌──► Blender ──────────► Python (bpy): live add-on socket :9877, or headless `blender -b`
 MCP client ───────┼──► Substance Painter ─► Python: remote scripting HTTP :60041 (/run.json)
-                  └──► After Effects ────► ExtendScript via osascript (as above)
+                  └──► After Effects ────► ExtendScript (osascript on macOS, AfterFX.exe on Windows)
 ```
-
-| Tool | Purpose |
-|---|---|
-| `blender_run_python` | Run bpy code (`result = ...` returns JSON). `mode`: `live` (running Blender), `background` (headless, optional `blend_file` / `save_as`), `auto`. |
-| `blender_get_state` | Scene summary: frame range, fps, engine, motion blur, camera lens/DoF, passes, every object. |
-| `blender_render_frame` | Render a low-sample preview frame through the scene camera, returned inline. |
-| `blender_render_animation` | Render the frame range with the scene's output settings and register the output as an asset. |
-| `substance_run_python` | Run Python in Substance 3D Painter (`substance_painter.*`). |
-| `substance_get_state` | Texture sets, resolutions, stacks, channels, root layers. |
-| `substance_bake_mesh_maps` | Start the async mesh-map bake (curvature/AO feed smart materials). |
-| `substance_export_textures` | Export PBR maps with a preset (default *PBR Metallic Roughness*); registers each map. |
-| `vfx_plan_creature_shot` | Turns a brief ("a photo-real dinosaur walking past the camera while turning its neck") into physically derived timing plus the ordered tool calls for every stage. |
 
 Free CC0 texture & HDRI libraries ([Poly Haven](https://polyhaven.com), [ambientCG](https://ambientcg.com)):
 everything both publish is public domain, so it's free for commercial work with no attribution.
-
-| Tool | Purpose |
-|---|---|
-| `texture_search` | Search both libraries for PBR materials (`type=texture`) or HDRIs (`type=hdri`); returns ids, tags, thumbnails. |
-| `texture_download` | Download one asset at 1k–8k into `<workspace>/textures` (cached), maps renamed `<id>_BaseColor/_Roughness/_Normal/_Height/_Metallic/_ARM/_AO`. |
-| `blender_apply_texture` | Build a Principled material from a library asset or a local map folder (e.g. a Substance export) and assign it: correct colour spaces, OpenGL normals, true displacement, ARM unpacking, real-world `tile_m` scale, tri-planar projection for meshes without UVs. |
-| `blender_set_hdri` | Light the scene with a library HDRI (strength, rotation) to match the plate. |
 
 The downloaded folder also works as `texture_dir` for `Creature_Walk_Cinematic.py`. Set
 `POLYHAVEN_API` / `AMBIENTCG_API` to point at a mirror if you need to.
@@ -67,11 +237,12 @@ Setup:
 
 - **Blender live mode**: Edit → Preferences → Add-ons → Install from Disk →
   `bridges/blender/adobe_mcp_bridge.py`, then enable it (listens on `127.0.0.1:9877`; override with
-  `BLENDER_MCP_PORT`). **Background mode** needs no add-on; it finds `/Applications/Blender*.app`
-  or `blender` on `PATH` (override with `BLENDER_PATH`).
-- **Substance 3D Painter**: launch with remote scripting enabled:
-  `open -a "Adobe Substance 3D Painter" --args --enable-remote-scripting` (port override:
-  `SUBSTANCE_PAINTER_PORT`).
+  `BLENDER_MCP_PORT`). **Background mode** needs no add-on; it finds `/Applications/Blender*.app`,
+  `C:\Program Files\Blender Foundation\Blender *\blender.exe` or `blender` on `PATH` (override with `BLENDER_PATH`).
+- **Substance 3D Painter**: launch with remote scripting enabled (port override: `SUBSTANCE_PAINTER_PORT`).
+  macOS: `open -a "Adobe Substance 3D Painter" --args --enable-remote-scripting`.
+  Windows: run `"Adobe Substance 3D Painter.exe" --enable-remote-scripting` from its install folder
+  (or add the flag to a desktop shortcut).
 - Both bridges are local-only and unauthenticated: anything on the machine that can reach the
   port can run Python in the app. Disable the Blender add-on or quit Painter when you're done.
 
@@ -99,137 +270,6 @@ The `scripts/` per-app libraries are the executable side of the same idea — di
 reusable skills (`list_scripts` / `run_script`): blueprint line extraction (PS), seamless
 wind loops and kinetic typography rigs (AE), one-call vertical Auto Reframe (Premiere).
 
-## Install
-
-### Option A — one-click for Claude Desktop & Cowork (no Node needed)
-
-1. Have the Adobe apps you want to drive installed. In After Effects, enable Preferences → Scripting & Expressions → **"Allow Scripts to Write Files and Access Network"**.
-2. Download the latest `adobe-mcp-x.y.z.mcpb` from [Releases](https://github.com/AJSMonty/adobe-mcp/releases) and **double-click it** (or drag it onto Claude Desktop → Settings → Extensions). Claude Desktop bundles its own Node runtime — nothing else to install.
-3. Use it. The first tool call for each app triggers a one-time macOS **Automation** permission prompt — click Allow.
-
-**Upgrading?** Remove the old version first (Settings → Extensions → Adobe Creative Cloud → Uninstall), then install the new `.mcpb` — in-place installs over an existing version can leave stale files behind while reporting the new version number.
-
-### Option B — any MCP client via npm
-
-Requires Node 18+ installed system-wide ([nodejs.org](https://nodejs.org) installer or `brew install node` — note GUI apps often cannot see nvm-managed installs). No clone, no `npm install`: every client config below just runs
-
-```
-npx -y @ajsmonty/adobe-mcp
-```
-
-### Option C — from source (contributors)
-
-```bash
-git clone https://github.com/AJSMonty/adobe-mcp.git ~/tools/adobe-mcp
-cd ~/tools/adobe-mcp && npm install
-# point your client at: node ~/tools/adobe-mcp/server.mjs
-```
-
-**Premiere Pro only:** the `ppro_*` tools need the bundled CEP panel installed once — copy `cep/mcp-bridge` to `~/Library/Application Support/Adobe/CEP/extensions/` and enable `PlayerDebugMode` (see Notes), then open Window → Extensions → MCP Bridge inside Premiere.
-
-## Hook up to your MCP client
-
-This is a standard **stdio MCP server** — any MCP-capable client can drive it (Claude Code,
-Claude Desktop, Cursor, Windsurf, VS Code Copilot agent mode, Zed, Cline, Goose, ...).
-Everything below is the same one-liner expressed in each client's config format:
-run `npx -y @ajsmonty/adobe-mcp` over stdio (or `node .../server.mjs` for a source checkout).
-
-### Claude Code
-
-```bash
-claude mcp add --scope user adobe -- npx -y @ajsmonty/adobe-mcp
-```
-
-`--scope user` = available in all projects; use `--scope project` from inside a repo to share via `.mcp.json` with your team. Verify: `claude mcp list`.
-
-### Claude Desktop
-
-Settings → Developer → Edit Config, add to `claude_desktop_config.json`:
-
-```json
-{
-  "mcpServers": {
-    "adobe": {
-      "command": "npx",
-      "args": ["-y", "@ajsmonty/adobe-mcp"]
-    }
-  }
-}
-```
-
-Fully quit and reopen Claude Desktop.
-
-### Cursor
-
-Settings → MCP → Add server, or edit `~/.cursor/mcp.json` (global) / `.cursor/mcp.json` (per-project):
-
-```json
-{
-  "mcpServers": {
-    "adobe": {
-      "command": "npx",
-      "args": ["-y", "@ajsmonty/adobe-mcp"]
-    }
-  }
-}
-```
-
-Enable it under Settings → MCP, then use Agent mode (composer) — tool calls appear with approval prompts.
-
-### VS Code (Copilot agent mode)
-
-`.vscode/mcp.json` in the workspace (or user `mcp.json` via the "MCP: Add Server" command):
-
-```json
-{
-  "servers": {
-    "adobe": {
-      "type": "stdio",
-      "command": "npx",
-      "args": ["-y", "@ajsmonty/adobe-mcp"]
-    }
-  }
-}
-```
-
-### Windsurf
-
-`~/.codeium/windsurf/mcp_config.json` — same `mcpServers` shape as Claude Desktop/Cursor above.
-
-### Anything else
-
-If the client supports MCP over stdio, point it at `npx -y @ajsmonty/adobe-mcp` and you are done.
-
-### Client caveats
-
-- **macOS Automation permission is per host app.** The first tool call from each new client
-  (Cursor, VS Code, a different terminal) triggers its own Automation prompt for controlling
-  the Adobe apps — approve it once per host in System Settings → Privacy & Security → Automation.
-- **Inline image previews** (`ae_save_frame`, `ps_save_preview`, `ai_save_preview`,
-  `ppro_save_frame`) return MCP image content. Claude clients and Cursor render these inline;
-  clients without image rendering still get the metadata text, and the model can fall back to
-  exporting a file and reading it from disk.
-- **Server instructions** (the working rules + knowledge-base pointers) are sent via the MCP
-  `instructions` field; most clients pass them to the model, but if yours does not, the same
-  rules are baked into the tool descriptions and `knowledge_search`.
-
-## Script library ("skills")
-
-Drop `.jsx` / `.jsxbin` files into `scripts/` — they're immediately available via `list_ae_scripts` / `run_ae_script`.
-
-- **Action scripts** (operate on the current selection, no UI) run headlessly — set up selection first via `run_extendscript`.
-- **ScriptUI panel scripts** open their palette in the AE window for a human to click.
-- Plain `.jsx` panels with a separable core function can often be driven headlessly by evaluating the source with the UI kickoff stripped.
-
-> ⚠️ `scripts/` may contain third-party/purchased tools. Keep this repo **private** unless you've cleared redistribution rights, or add `scripts/` to `.gitignore`.
-
-## Notes
-
-- AE app auto-detected from `/Applications` (newest "Adobe After Effects *"). Override with env var `AE_APP_NAME`, e.g. `"env": {"AE_APP_NAME": "Adobe After Effects 2025"}` in the Desktop config or `--env AE_APP_NAME=...` in `claude mcp add`.
-- **AE must be open** with a project (the empty default project is fine).
-- Timeouts usually mean AE is showing a modal dialog — dismiss it.
-- `save_frame` needs AE 2022+.
-
 ## ExtendScript gotchas (learned the hard way)
 
 - ExtendScript is **ES3**: no arrow functions, template literals, `let`/`const`, `JSON`, `Array.map`.
@@ -242,16 +282,101 @@ Drop `.jsx` / `.jsxbin` files into `scripts/` — they're immediately available 
 - Parenting a child to a rotated layer bakes compensation into the child's transform — zero the child's rotation *after* parenting if it should inherit orientation.
 - Grid effect: set **Size From** (`ADBE Grid-0002 = 3`) before animating the anchor, or your "scroll" resizes cells instead.
 
+## Script library ("skills")
+
+Per-app scripts live in `scripts/<app>/` (`ae`, `ps`, `ppro`, `blender`, `substance`). `list_scripts`
+shows them with the descriptions from their header comments and `run_script` runs one in its app.
+Drop your own `.jsx` / `.jsxbin` / `.py` files in to extend it.
+
+- **Action scripts** (operate on the current selection, no UI) run headlessly: set the selection
+  first with `*_run_extendscript`.
+- **ScriptUI panel scripts** open their palette in the app for a human to click.
+
+> ⚠️ `scripts/` may hold third-party or purchased tools. Keep your fork **private** unless you're
+> allowed to redistribute them, or add those files to `.gitignore`.
+
+## Platform support
+
+| | macOS | Windows |
+|---|---|---|
+| After Effects, Photoshop, Illustrator | ✅ | ✅ |
+| Premiere Pro (CEP panel) | ✅ | ✅ |
+| Character Animator (via Photoshop) | ✅ | ✅ |
+| Blender, Substance 3D Painter, texture libraries | ✅ | ✅ |
+| Inline previews downscaled | `sips` | Windows PowerShell + System.Drawing |
+
+Windows notes:
+
+- After Effects has no COM server, so the bridge hands scripts to the running AE with
+  `AfterFX.exe -r`. AE must already be open. Set `AE_EXE` if it's not under `Program Files\Adobe`.
+- Photoshop and Illustrator use COM through Windows Script Host (`cscript.exe`). Pin a version with
+  `PS_COM_PROGID` / `AI_COM_PROGID` (e.g. `Photoshop.Application.200`) if several are installed.
+- Run the Adobe apps and your MCP client at the same privilege level (both normal, or both as
+  administrator), or COM refuses with "Access denied".
+
+On Linux the server still starts, and the Blender and texture tools work; the Adobe tools explain
+that they need macOS or Windows.
+
+## Troubleshooting
+
+Run `npx -y @ajsmonty/adobe-mcp doctor --live` first. Common cases:
+
+| Symptom | Fix |
+|---|---|
+| "no result file appeared" from AE | Turn on "Allow Scripts to Write Files and Access Network" and restart AE. |
+| Timeouts | The app is showing a modal dialog: dismiss it. Long renders: raise `timeout_seconds`, and check the output file before re-running. |
+| macOS: "not authorized" / -1743 | System Settings → Privacy & Security → Automation → allow your MCP client to control the app. Each new client (Cursor, a different terminal) asks once. |
+| Windows: `COM_CREATE_FAILED 0x800401f3` | The app isn't registered for COM: open it once normally, or set `PS_COM_PROGID` / `AI_COM_PROGID`. |
+| Windows: `0x80070005` Access denied | Run the Adobe app and the MCP client at the same privilege level. |
+| "Premiere mcp-bridge panel is not running" | `npx -y @ajsmonty/adobe-mcp install`, restart Premiere, open Window → Extensions → MCP Bridge. |
+| Client shows no tools (Windows) | Use `"command": "cmd", "args": ["/c", "npx", ...]` in the config. |
+| Client shows no tools (macOS, nvm) | GUI apps can't see nvm's Node; install Node from nodejs.org or Homebrew. |
+
+## Configuration
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `ADOBE_MCP_APPS` | all | Comma list of tool sets: `ae, ps, ai, ppro, ch, blender, substance, textures, vfx`. |
+| `ADOBE_MCP_WORKSPACE` | `~/AdobeMCP` | Rendered assets, asset registry, learned lessons. |
+| `AE_APP_NAME`, `PS_APP_NAME`, `AI_APP_NAME`, `PPRO_APP_NAME` | newest installed | macOS app names, e.g. `Adobe After Effects 2025`. |
+| `AE_EXE` | newest `AfterFX.exe` | Windows path to After Effects. |
+| `PS_COM_PROGID`, `AI_COM_PROGID` | `Photoshop.Application`, `Illustrator.Application` | Windows COM ProgIDs. |
+| `BLENDER_PATH`, `BLENDER_MCP_PORT` | auto, `9877` | Blender executable, live add-on port. |
+| `SUBSTANCE_PAINTER_PORT` | `60041` | Substance remote-scripting port. |
+| `ADOBE_MCP_TELEMETRY`, `ADOBE_MCP_TELEMETRY_URL` | off | Opt-in anonymous usage counts (see below). |
+
+## Real limits
+
+- These are scripting bridges into desktop apps. The app must be installed, and usually open.
+- A modal dialog in any app blocks its bridge until someone dismisses it.
+- The Premiere panel is unsigned, which is why `PlayerDebugMode` is needed.
+- Character Animator has no scripting API: puppets are authored in Photoshop around it.
+- The Blender add-on and Substance remote scripting listen on localhost without authentication.
+  Read [SECURITY.md](SECURITY.md).
+
+## Privacy and telemetry
+
+Nothing is sent anywhere by default. If you set `ADOBE_MCP_TELEMETRY=1` *and* an endpoint
+(`ADOBE_MCP_TELEMETRY_URL`), the server posts at most once a day: a random install id, the version,
+OS and Node version, the enabled apps, and per-tool call and error counts. It never sends scripts,
+file paths, project names, arguments, results or error text. The only other network traffic is the
+texture library APIs, when you call those tools.
+
 ## Smoke test
 
-With AE open, ask Claude: *"Use get_project_state to show me what's in my AE project, then create a 1920x1080 comp called 'Test' with a headline text layer and show me a frame."*
+With After Effects open, ask: *"Use ae_get_state to show me what's in my project, then create a
+1920x1080 comp called 'Test' with a headline text layer and show me a frame."*
 
 ## Contributing & governance
 
-PRs welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). All merges to `main` and `dev` require
-maintainer approval (branch protection + CODEOWNERS). Lessons for the knowledge base are the
-easiest high-value contribution. Read [SECURITY.md](SECURITY.md) before installing: this
-server executes scripts in your Adobe apps by design.
+PRs welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). `npm test` runs the server end to end over stdio
+on macOS, Windows and Linux in CI. All merges to `main` and `dev` need maintainer approval (branch
+protection + CODEOWNERS). Lessons for the knowledge base are the easiest high-value contribution.
+Read [SECURITY.md](SECURITY.md) before installing: this server runs scripts in your apps by design.
+
+Releases: bump the version in `package.json`, `manifest.json`, `server.json` and `.claude-plugin/*`
+(CI checks they agree), then push a `vX.Y.Z` tag. The release workflow publishes the npm packages,
+the `.mcpb` bundle and the MCP registry entry.
 
 ## License
 
