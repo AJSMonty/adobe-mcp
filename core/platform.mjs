@@ -86,18 +86,24 @@ export function cepExtensionsDir() {
 /** CSXS versions we set PlayerDebugMode for (Premiere 2020 → current). */
 export const CSXS_VERSIONS = [9, 10, 11, 12];
 
+/** execFile that never throws: synchronous spawn errors (e.g. EINVAL for .cmd files) resolve as { ok: false }. */
 export function run(cmd, args, opts = {}) {
   return new Promise((resolve) => {
-    execFile(cmd, args, { timeout: 15000, windowsHide: true, ...opts }, (err, stdout, stderr) =>
-      resolve({ ok: !err, code: err?.code, stdout: String(stdout || ""), stderr: String(stderr || ""), err })
-    );
+    try {
+      execFile(cmd, args, { timeout: 15000, windowsHide: true, ...opts }, (err, stdout, stderr) =>
+        resolve({ ok: !err, code: err?.code, stdout: String(stdout || ""), stderr: String(stderr || ""), err })
+      );
+    } catch (err) {
+      resolve({ ok: false, code: err.code, stdout: "", stderr: String(err.message || err), err });
+    }
   });
 }
 
-/** Names of running processes, lower-cased (best effort; empty on failure). */
+/** Names of running processes, lower-cased; null when the process list could not be read. */
 export async function runningProcesses() {
   if (IS_WIN) {
     const r = await run("tasklist", ["/fo", "csv", "/nh"]);
+    if (!r.ok) return null;
     return r.stdout
       .split(/\r?\n/)
       .map((l) => (l.match(/^"([^"]+)"/) || [])[1])
@@ -105,6 +111,7 @@ export async function runningProcesses() {
       .map((s) => s.toLowerCase());
   }
   const r = await run("ps", ["-axo", "comm="]);
+  if (!r.ok) return null;
   return r.stdout
     .split("\n")
     .map((l) => path.basename(l.trim()).toLowerCase())
@@ -122,9 +129,24 @@ export const PROCESS_NAMES = {
   substance: IS_WIN ? ["adobe substance 3d painter.exe"] : ["adobe substance 3d painter"],
 };
 
+/** true / false, or null when the process list is unavailable (callers must not block on null). */
 export async function isAppRunning(appKey, procs) {
-  const list = procs || (await runningProcesses());
+  const list = procs === undefined ? await runningProcesses() : procs;
+  if (!list) return null;
   return list.some((p) => PROCESS_NAMES[appKey].some((n) => p.includes(n)));
+}
+
+/** Windows: full path of the After Effects instance that is running now (so -r reaches it, not a newer install). */
+export async function runningAeExecutable() {
+  if (!IS_WIN) return null;
+  const r = await run("powershell.exe", [
+    "-NoProfile",
+    "-NonInteractive",
+    "-Command",
+    "(Get-Process -Name AfterFX -ErrorAction SilentlyContinue | Select-Object -First 1).Path",
+  ]);
+  const p = r.ok ? r.stdout.trim() : "";
+  return p && fs.existsSync(p) ? p : null;
 }
 
 /**

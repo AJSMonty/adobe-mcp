@@ -77,7 +77,11 @@ async function installClient(client, apps, dry) {
     args.push("adobe", "--", ...(IS_WIN ? ["cmd", "/c"] : []), "npx", "-y", PKG_NAME);
     log(dry, `claude ${args.join(" ")}`);
     if (dry) return true;
-    const r = await run(IS_WIN ? "claude.cmd" : "claude", args, { timeout: 30000 });
+    // `claude` resolves claude.exe (native installer). An npm install is claude.cmd, which execFile
+    // cannot start without a shell (Node CVE-2024-27980), so fall back to cmd.exe on Windows.
+    let r = await run("claude", args, { timeout: 30000 });
+    if (!r.ok && IS_WIN && (r.code === "ENOENT" || r.code === "EINVAL"))
+      r = await run("cmd.exe", ["/d", "/s", "/c", "claude", ...args], { timeout: 30000 });
     if (!r.ok) {
       console.error(`  could not run the claude CLI (${(r.stderr || r.err?.message || "").trim()}). Run the command above yourself.`);
       return false;

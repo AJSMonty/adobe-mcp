@@ -131,3 +131,17 @@ test("Windows After Effects path: clear error when AE is not open or not install
   const { runJSX } = await import("../core/bridge.mjs");
   await assert.rejects(runJSX("ae", "return 1;", 5000), /After Effects not found|Is After Effects open\?/);
 });
+
+test("JSX string literals escape non-ASCII paths (e.g. C:\\Users\\José)", async () => {
+  const { jsxString } = await import("../core/bridge.mjs");
+  const lit = jsxString("C:\\Users\\José\\Temp\\r.json");
+  assert.equal(lit, '"C:\\\\Users\\\\Jos\\u00e9\\\\Temp\\\\r.json"');
+  assert.ok(/^[\x00-\x7f]*$/.test(lit), "pure ASCII");
+  assert.equal(JSON.parse(lit), "C:\\Users\\José\\Temp\\r.json");
+});
+
+test("run() reports spawn failures instead of throwing", async () => {
+  const { run } = await import("../core/platform.mjs");
+  const r = await run("definitely-not-a-real-binary-xyz", []);
+  assert.equal(r.ok, false);
+});

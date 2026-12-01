@@ -15,6 +15,7 @@ import {
   PLATFORM_LABEL,
   macAppName,
   aeExecutable,
+  runningAeExecutable,
   COM_PROGIDS,
   isAppRunning,
   downscalePng as platformDownscale,
@@ -126,11 +127,17 @@ function writeHarnessed(appKey, userCode, resultPath, scriptPath) {
   const app = APPS[appKey];
   const undoOpen = app.undoGroup ? "app.beginUndoGroup('adobe-mcp');" : "";
   const undoClose = app.undoGroup ? "app.endUndoGroup();" : "";
-  const wrapped = HARNESS.replace(/__RESULT_PATH__/g, () => JSON.stringify(resultPath))
+  const wrapped = HARNESS.replace(/__RESULT_PATH__/g, () => jsxString(resultPath))
     .replace(/__USER_CODE__/g, () => userCode)
     .replace(/__UNDO_OPEN__/g, () => undoOpen)
     .replace(/__UNDO_CLOSE__/g, () => undoClose);
-  fs.writeFileSync(scriptPath, wrapped, "utf8");
+  // Windows ExtendScript reads BOM-less files in the ANSI code page; the BOM keeps non-ASCII user code intact.
+  fs.writeFileSync(scriptPath, (IS_WIN ? "\uFEFF" : "") + wrapped, "utf8");
+}
+
+/** JS string literal with non-ASCII escaped, so paths like C:\Users\José survive any file encoding. */
+export function jsxString(str) {
+  return JSON.stringify(String(str)).replace(/[\u007f-\uffff]/g, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
 }
 
 async function awaitResultFile(resultPath, timeoutMs, failMsg) {
@@ -209,25 +216,32 @@ async function runJSXInner(appKey, userCode, timeoutMs = 120000) {
   }
 
   if (app.bridge === "afterfx") {
-    // AfterFX.exe -r hands the file to the running instance and returns; the script then
-    // runs asynchronously, so the full timeout applies to the result file, not the launcher.
-    const exe = aeExecutable();
+    // AfterFX.exe -r hands the file to the running instance. Whether it returns at once or waits
+    // for the script, the caller's timeout is measured on the result file, not the launcher.
+    // Prefer the running instance's own AfterFX.exe: -r on a different installed version would
+    // start a second After Effects.
+    const exe = (await runningAeExecutable()) || aeExecutable();
     if (!exe)
       throw new Error(
         "After Effects not found under Program Files\\Adobe. Set AE_EXE to the full path of AfterFX.exe."
       );
-    if (!(await isAppRunning("ae")))
+    if ((await isAppRunning("ae")) === false)
       throw new Error(`Is After Effects open? Start it (with a project, even the empty default) and retry. (Would launch: ${exe})`);
+    const started = Date.now();
     try {
-      await exec(exe, ["-r", scriptPath], 30000);
+      await exec(exe, ["-r", scriptPath], Math.min(timeoutMs, 30000));
     } catch (err) {
-      fs.rmSync(resultPath, { force: true });
-      const msg = String(err.stderr || err.message || err).trim();
-      throw new Error(`AfterFX.exe -r failed: ${msg}.${launchFailureHint(app, err, 30000, scriptPath)}`);
+      // If AfterFX.exe -r waits for the script to finish, a long script outlives the launcher's
+      // timeout: keep waiting for the result file instead of failing.
+      if (!err.killed) {
+        fs.rmSync(resultPath, { force: true });
+        const msg = String(err.stderr || err.message || err).trim();
+        throw new Error(`AfterFX.exe -r failed: ${msg}.${launchFailureHint(app, err, timeoutMs, scriptPath)}`);
+      }
     }
     const result = await awaitResultFile(
       resultPath,
-      timeoutMs,
+      Math.max(timeoutMs - (Date.now() - started), 15000),
       `After Effects accepted the script but no result file appeared within ${timeoutMs / 1000}s. A modal dialog may be open.${app.writePrefHint} Script kept: ${scriptPath}`
     );
     fs.rmSync(scriptPath, { force: true });
