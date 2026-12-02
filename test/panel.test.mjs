@@ -11,7 +11,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 function simulate(hostApp, appKey) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "adobe-mcp-panel-"));
-  const out = execFileSync(process.execPath, [path.join(ROOT, "test", "fixtures", "panel-sim.mjs"), hostApp, appKey], {
+  const out = execFileSync(process.execPath, [path.join(ROOT, "testkit", "panel-sim.mjs"), hostApp, appKey], {
     encoding: "utf8",
     env: { ...process.env, HOME: home, USERPROFILE: home, ADOBE_MCP_WORKSPACE: path.join(home, "ws") },
     timeout: 60000,

@@ -1,3 +1,5 @@
+// Not a test file on its own (it lives outside test/ so `node --test` doesn't run it with the real
+// home folder): test/panel.test.mjs starts it in a child process with a temporary HOME.
 // Runs the real CEP panel (cep/mcp-bridge/main.js) against a fake host that evaluates the real
 // ExtendScript harness in a Node vm, then drives it through core/bridge.mjs. Start it with HOME
 // (and USERPROFILE) pointing at a temp folder: the panel and the bridge both use ~/AdobeMCP.
@@ -6,10 +8,10 @@ import fs from "node:fs";
 import vm from "node:vm";
 import path from "node:path";
 import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const require = createRequire(import.meta.url);
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const [hostApp, appKey] = [process.argv[2] || "AEFT", process.argv[3] || "ae"];
 const undo = [];
 
@@ -48,7 +50,7 @@ vm.runInContext(fs.readFileSync(path.join(ROOT, "cep", "mcp-bridge", "main.js"),
 vm.runInContext(fs.readFileSync(path.join(ROOT, "cep", "mcp-bridge", "main.js"), "utf8"), panel); // a second copy, like panel + background
 
 await new Promise((r) => setTimeout(r, 1300)); // first heartbeat
-const { runJSX, panelAlive } = await import(path.join(ROOT, "core", "bridge.mjs"));
+const { runJSX, panelAlive } = await import(pathToFileURL(path.join(ROOT, "core", "bridge.mjs")).href);
 const out = { alive: panelAlive(appKey) };
 out.sum = await runJSX(appKey, "return 1 + 2;", 10000);
 out.obj = await runJSX(appKey, "return { name: 'Café', list: [1, 2] };", 10000);
