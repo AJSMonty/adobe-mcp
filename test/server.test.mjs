@@ -34,18 +34,27 @@ test("full server advertises every tool set", async () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
   assert.equal(info.version, pkg.version);
   assert.ok(instructions && instructions.length > 100, "server instructions are sent");
-  for (const prefix of ["ae_", "ps_", "ai_", "ppro_", "ch_", "blender_", "substance_", "texture_", "vfx_", "knowledge_"])
+  for (const prefix of ["ae_", "ps_", "ai_", "id_", "an_", "ppro_", "ame_", "ch_", "blender_", "substance_", "texture_", "vfx_", "assets_", "knowledge_"])
     assert.ok(names.some((n) => n.startsWith(prefix)), `missing ${prefix}* tools`);
   assert.ok(names.includes("run_script") && names.includes("list_scripts") && names.includes("workflow_assets"));
-  assert.ok(names.length >= 41, `expected >= 41 tools, got ${names.length}`);
+  for (const t of ["ppro_insert_clip", "ae_versions_from_data", "ps_replace_smart_object", "ai_data_merge", "id_data_merge", "an_export", "ame_queue_sequence", "assets_batch_rename"])
+    assert.ok(names.includes(t), `missing ${t}`);
+  assert.ok(names.length >= 69, `expected >= 69 tools, got ${names.length}`);
 });
 
 test("ADOBE_MCP_APPS limits the tool sets", async () => {
   const { names } = await listTools({ ADOBE_MCP_APPS: "photoshop" });
   assert.ok(names.some((n) => n.startsWith("ps_")));
-  for (const prefix of ["ae_", "ai_", "ppro_", "blender_", "substance_"])
+  assert.ok(names.includes("ps_replace_smart_object") && names.includes("ps_batch_export"), "Photoshop production tools come with ps");
+  for (const prefix of ["ae_", "ai_", "id_", "an_", "ppro_", "ame_", "assets_", "blender_", "substance_"])
     assert.ok(!names.some((n) => n.startsWith(prefix)), `${prefix}* should be filtered out`);
   assert.ok(names.includes("knowledge_search"), "knowledge tools are always on");
+});
+
+test("New app names work in ADOBE_MCP_APPS (indesign, animate, media encoder, files)", async () => {
+  const { names } = await listTools({ ADOBE_MCP_APPS: "indesign,animate,media-encoder,files" });
+  for (const t of ["id_get_state", "an_run_jsfl", "ame_encode_files", "ppro_insert_clip", "assets_write_metadata"]) assert.ok(names.includes(t), `missing ${t}`);
+  assert.ok(!names.some((n) => n.startsWith("ps_") || n.startsWith("ai_")));
 });
 
 test("Character Animator pulls in Photoshop; Blender pulls in texture libraries", async () => {

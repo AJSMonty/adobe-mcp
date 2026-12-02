@@ -8,7 +8,7 @@
 
 One MCP server that lets Claude, Cursor or any MCP client work inside **After Effects, Photoshop,
 Illustrator, Premiere Pro and Character Animator**, plus **Blender** and **Substance 3D Painter**, on
-**macOS and Windows**. 41 tools, full scripting access in every app, inline previews so the model
+**macOS and Windows**, plus InDesign, Media Encoder and Animate for layout and delivery. 69 tools, full scripting access in every app, inline previews so the model
 can see its work, and hand-offs that move assets from one app to the next.
 
 ```bash
@@ -33,10 +33,14 @@ npx -y @ajsmonty/adobe-mcp install --client claude-desktop   # or cursor, windsu
 
 | App | Tools | How it connects (macOS) | How it connects (Windows) |
 |---|---|---|---|
-| After Effects | `ae_*` (4) | AppleScript `DoScript` | `AfterFX.exe -r` |
-| Photoshop | `ps_*` (5) | AppleScript `do javascript` | COM `DoJavaScriptFile` |
-| Illustrator | `ai_*` (4) | AppleScript `do javascript` | COM `DoJavaScriptFile` |
-| Premiere Pro | `ppro_*` (6) | MCP Bridge CEP panel | MCP Bridge CEP panel |
+| After Effects | `ae_*` (7) | AppleScript `DoScript` | `AfterFX.exe -r` |
+| Photoshop | `ps_*` (7) | AppleScript `do javascript` | COM `DoJavaScriptFile` |
+| Illustrator | `ai_*` (6) | AppleScript `do javascript` | COM `DoJavaScriptFile` |
+| InDesign | `id_*` (6) | AppleScript `do script` | COM `DoScript` |
+| Premiere Pro | `ppro_*` (12) | MCP Bridge CEP panel | MCP Bridge CEP panel |
+| Media Encoder | `ame_*` (3) | through Premiere's encoder | through Premiere's encoder |
+| Animate | `an_*` (3) | `.jsfl` opened in Animate | `.jsfl` passed to `Animate.exe` |
+| Files | `assets_*` (3) | batch rename, XMP metadata via an open Adobe app | same |
 | Character Animator | `ch_*` (2) | puppet PSDs via Photoshop | puppet PSDs via Photoshop |
 | Blender | `blender_*` (6) | Python add-on socket or headless | Python add-on socket or headless |
 | Substance 3D Painter | `substance_*` (4) | remote scripting (HTTP) | remote scripting (HTTP) |
@@ -139,7 +143,9 @@ git clone https://github.com/AJSMonty/adobe-mcp.git && cd adobe-mcp && npm insta
 | App | One-time setup |
 |---|---|
 | After Effects | Turn on "Allow Scripts to Write Files and Access Network" (above). AE must be open with a project (the empty default is fine). |
-| Photoshop, Illustrator | Nothing. macOS asks for Automation permission on first use: click Allow. |
+| Photoshop, Illustrator, InDesign | Nothing. macOS asks for Automation permission on first use: click Allow. |
+| Media Encoder | Nothing extra: the `ame_*` tools hand work to Media Encoder through Premiere Pro, so Premiere (and its panel) must be open. |
+| Animate | Nothing. Animate must be open with no dialog showing. |
 | Premiere Pro | `npx -y @ajsmonty/adobe-mcp install` copies the MCP Bridge panel and enables `PlayerDebugMode`; restart Premiere and open Window → Extensions → MCP Bridge. Keep the panel open. |
 | Character Animator | Nothing: puppets are built in Photoshop, then opened in Character Animator. |
 | Blender | Background mode works out of the box. For live mode, install `bridges/blender/adobe_mcp_bridge.py` as an add-on. |
@@ -201,6 +207,28 @@ anything that fails. `--json` gives machine-readable output.
 | `run_script` | Run a library script in its app, with parameters. |
 | `knowledge_search` | Search the scripting lessons and gotchas. |
 | `knowledge_add` | Record a new lesson so future sessions benefit. |
+
+**Production tools** (templates, versions, delivery):
+
+| Tool | What it does |
+|---|---|
+| `ae_template_fill` | Set text and swap footage/image layers in a template comp by layer name, optionally on a copy. |
+| `ae_versions_from_data` | One version of a template comp per spreadsheet row (prices, regions, stores), optionally rendered. |
+| `ae_queue_render` | Queue comps with chosen render and output templates; render now or hand to Media Encoder. |
+| `ps_replace_smart_object` | Drop artwork into mockup smart objects by layer name and save the result. |
+| `ps_batch_export` | Every size in one go: cover/contain/width/height fits, PNG/JPG/TIF. |
+| `ai_data_merge` | Price cards, shelf talkers and signage from a spreadsheet and an Illustrator template. |
+| `ai_recolor_to_palette` | Map every colour to the nearest brand colour (dry run by default). |
+| `id_run_extendscript`, `id_get_state` | Script InDesign; pages, frames, styles, links, missing fonts, merge fields. |
+| `id_fill_text`, `id_export`, `id_save_preview` | Fill named frames; export PDF (named preset)/PNG/JPG; inline page preview. |
+| `id_data_merge` | Run InDesign's Data Merge on a template with a CSV and export the PDF. |
+| `ppro_insert_clip`, `ppro_edit_clip` | Put clips on a track (overwrite or ripple insert, source in/out); trim, move, remove, rename, enable. |
+| `ppro_add_markers`, `ppro_import_captions` | Sequence markers; caption tracks from `.srt`. |
+| `ppro_add_mogrt`, `ppro_relink_media` | Place a `.mogrt` and fill its fields; find and relink offline media (dry run by default). |
+| `ame_queue_sequence`, `ame_encode_files`, `ame_list_presets` | Encode in Media Encoder with a named or `.epr` preset while Premiere stays free. |
+| `an_run_jsfl`, `an_get_state`, `an_export` | Script Animate; document state; PNG sequence/frame, video or Publish. |
+| `assets_batch_rename` | Bridge-style batch rename with `{name}`, `{n:3}`, `{parent}`, `{date}` tokens and regex replace. |
+| `assets_read_metadata`, `assets_write_metadata` | Read and set title, description, keywords, creator and copyright (XMP) on many files. |
 
 ## 3D & cinematic VFX pipeline (Blender + Substance 3D Painter)
 
@@ -299,8 +327,9 @@ Drop your own `.jsx` / `.jsxbin` / `.py` files in to extend it.
 
 | | macOS | Windows |
 |---|---|---|
-| After Effects, Photoshop, Illustrator | ✅ | ✅ |
-| Premiere Pro (CEP panel) | ✅ | ✅ |
+| After Effects, Photoshop, Illustrator, InDesign | ✅ | ✅ |
+| Premiere Pro (CEP panel), Media Encoder (via Premiere) | ✅ | ✅ |
+| Animate | ✅ | ✅ |
 | Character Animator (via Photoshop) | ✅ | ✅ |
 | Blender, Substance 3D Painter, texture libraries | ✅ | ✅ |
 | Inline previews downscaled | `sips` | Windows PowerShell + System.Drawing |
@@ -336,11 +365,12 @@ Run `npx -y @ajsmonty/adobe-mcp doctor --live` first. Common cases:
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `ADOBE_MCP_APPS` | all | Comma list of tool sets: `ae, ps, ai, ppro, ch, blender, substance, textures, vfx`. |
+| `ADOBE_MCP_APPS` | all | Comma list of tool sets: `ae, ps, ai, id, ppro (includes Media Encoder), an, ch, blender, substance, textures, vfx, files`. Names like `indesign`, `animate` or `media-encoder` work too. |
 | `ADOBE_MCP_WORKSPACE` | `~/AdobeMCP` | Rendered assets, asset registry, learned lessons. |
-| `AE_APP_NAME`, `PS_APP_NAME`, `AI_APP_NAME`, `PPRO_APP_NAME` | newest installed | macOS app names, e.g. `Adobe After Effects 2025`. |
+| `AE_APP_NAME`, `PS_APP_NAME`, `AI_APP_NAME`, `ID_APP_NAME`, `PPRO_APP_NAME`, `AN_APP_NAME` | newest installed | macOS app names, e.g. `Adobe After Effects 2025`. |
 | `AE_EXE` | newest `AfterFX.exe` | Windows path to After Effects. |
-| `PS_COM_PROGID`, `AI_COM_PROGID` | `Photoshop.Application`, `Illustrator.Application` | Windows COM ProgIDs. |
+| `PS_COM_PROGID`, `AI_COM_PROGID`, `ID_COM_PROGID` | `Photoshop.Application`, `Illustrator.Application`, `InDesign.Application` | Windows COM ProgIDs. |
+| `AN_EXE` (Windows), `AN_APP_PATH` (macOS) | newest installed | Where Animate is. |
 | `BLENDER_PATH`, `BLENDER_MCP_PORT` | auto, `9877` | Blender executable, live add-on port. |
 | `SUBSTANCE_PAINTER_PORT` | `60041` | Substance remote-scripting port. |
 | `ADOBE_MCP_TELEMETRY`, `ADOBE_MCP_TELEMETRY_URL` | off | Opt-in anonymous usage counts (see below). |
@@ -379,6 +409,12 @@ Releases are automatic: bump the version in `package.json`, `manifest.json`, `se
 has no GitHub release yet publishes the npm packages, the `.mcpb` bundle and the MCP registry entry.
 Merges without a version bump publish nothing. To retry a release, run the **release** workflow
 from the Actions tab.
+
+## Credits
+
+Created by [AJ Montgomery](https://github.com/AJSMonty). The InDesign, Animate, Media Encoder, Premiere
+editing, After Effects templating, Photoshop/Illustrator production and file tools come from the
+Barrows line of adobe-mcp, with contributions by Derrin Byrne.
 
 ## License
 

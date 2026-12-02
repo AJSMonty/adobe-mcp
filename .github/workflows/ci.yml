@@ -12,9 +12,9 @@ on:
 
 jobs:
   check:
-    if: ${{ inputs.skip_macos != true }}
-    # macos-latest (macOS 26, Apple silicon) often queues past GitHub's 15-minute limit; the previous image has more capacity.
-    runs-on: macos-15
+    # Syntax, knowledge base, texture helpers, Python compile and the gait model: nothing here needs a Mac,
+    # and macOS runners often queue past GitHub's 15-minute limit.
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
