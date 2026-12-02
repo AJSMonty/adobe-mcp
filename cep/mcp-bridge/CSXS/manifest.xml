@@ -1,11 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<ExtensionManifest Version="7.0" ExtensionBundleId="com.ajsmonty.adobemcp" ExtensionBundleVersion="1.0.0" ExtensionBundleName="MCP Bridge" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<!-- adobe-mcp bridge for Premiere Pro (PPRO) and After Effects (AEFT).
+     .background starts invisibly when the app opens, so nothing has to be opened by hand;
+     .panel (Window → Extensions → MCP Bridge) shows status and also works if auto-start is off.
+     Both run main.js; a command is claimed by an atomic rename, so it runs exactly once. -->
+<ExtensionManifest Version="7.0" ExtensionBundleId="com.ajsmonty.adobemcp" ExtensionBundleVersion="1.2.0" ExtensionBundleName="MCP Bridge" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <ExtensionList>
-    <Extension Id="com.ajsmonty.adobemcp.panel" Version="1.0.0" />
+    <Extension Id="com.ajsmonty.adobemcp.panel" Version="1.2.0" />
+    <Extension Id="com.ajsmonty.adobemcp.background" Version="1.2.0" />
   </ExtensionList>
   <ExecutionEnvironment>
     <HostList>
       <Host Name="PPRO" Version="[13.0,99.9]" />
+      <Host Name="AEFT" Version="[22.0,99.9]" />
     </HostList>
     <LocaleList>
       <Locale Code="All" />
@@ -35,6 +41,34 @@
             <Size>
               <Height>140</Height>
               <Width>260</Width>
+            </Size>
+          </Geometry>
+        </UI>
+      </DispatchInfo>
+    </Extension>
+    <Extension Id="com.ajsmonty.adobemcp.background">
+      <DispatchInfo>
+        <Resources>
+          <MainPath>./index.html</MainPath>
+          <CEFCommandLine>
+            <Parameter>--allow-file-access-from-files</Parameter>
+            <Parameter>--enable-nodejs</Parameter>
+            <Parameter>--mixed-context</Parameter>
+          </CEFCommandLine>
+        </Resources>
+        <Lifecycle>
+          <AutoVisible>false</AutoVisible>
+          <StartOn>
+            <Event>com.adobe.csxs.events.ApplicationActivate</Event>
+            <Event>applicationActivate</Event>
+          </StartOn>
+        </Lifecycle>
+        <UI>
+          <Type>Custom</Type>
+          <Geometry>
+            <Size>
+              <Height>1</Height>
+              <Width>1</Width>
             </Size>
           </Geometry>
         </UI>

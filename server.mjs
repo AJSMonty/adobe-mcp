@@ -35,6 +35,7 @@ const { McpServer } = await import("@modelcontextprotocol/sdk/server/mcp.js");
 const { StdioServerTransport } = await import("@modelcontextprotocol/sdk/server/stdio.js");
 const { register: registerWorkflow, makeRegisterAsset } = await import("./workflow/workflow.mjs");
 const { register: registerKnowledge, instructionsDigest } = await import("./knowledge/knowledge.mjs");
+const { register: registerSetup } = await import("./workflow/setup.mjs");
 const { instrument } = await import("./core/telemetry.mjs");
 
 /** Tool sets that can be switched with ADOBE_MCP_APPS: each is a list of [module, export]. Workflow + knowledge are always on. */
@@ -75,6 +76,18 @@ const enabled = enabledModules();
 const server = new McpServer({ name: "adobe-mcp", version: PKG.version }, { instructions: instructionsDigest() });
 const flush = instrument(server, { version: PKG.version, apps: enabled });
 
+// When the Barrows AE Bridge extension is installed, hide our basic After Effects tools that it
+// covers, so Claude doesn't get two overlapping sets. Our other AE tools stay.
+const { barrowsInstalled, SUPERSEDED_BY_BARROWS } = await import("./core/barrows.mjs");
+if (barrowsInstalled()) {
+  const reg = server.registerTool.bind(server);
+  server.registerTool = (name, def, handler) => {
+    const tool = reg(name, def, handler);
+    if (SUPERSEDED_BY_BARROWS.has(name)) tool.disable();
+    return tool;
+  };
+}
+
 const ctx = {
   text: (obj) => ({
     content: [{ type: "text", text: typeof obj === "string" ? obj : JSON.stringify(obj, null, 2) }],
@@ -89,6 +102,7 @@ const ctx = {
 for (const k of enabled) for (const [file, fn] of MODULES[k]) (await import(file))[fn](server, ctx);
 registerWorkflow(server, ctx);
 registerKnowledge(server, ctx);
+registerSetup(server, ctx);
 
 const shutdown = async () => {
   await flush();
@@ -99,4 +113,4 @@ process.once("SIGTERM", shutdown);
 process.stdin.once("end", shutdown);
 
 await server.connect(new StdioServerTransport());
-console.error(`adobe-mcp ${PKG.version} ready on ${process.platform} (${enabled.join(", ")} + workflow + knowledge)`);
+console.error(`adobe-mcp ${PKG.version} ready on ${process.platform} (${enabled.join(", ")} + workflow + knowledge + setup)`);

@@ -28,8 +28,13 @@ const COM_RUNNER = path.join(__dirname, "win", "run_com.js");
 export { WORKSPACE };
 // The CEP panel cannot see ADOBE_MCP_WORKSPACE (it runs inside Premiere), so the command
 // folder is always ~/AdobeMCP/ppro-bridge, wherever the asset workspace lives.
-export const PPRO_BRIDGE_DIR = path.join(os.homedir(), "AdobeMCP", "ppro-bridge");
-fs.mkdirSync(PPRO_BRIDGE_DIR, { recursive: true });
+// The same holds for every app the panel serves: Premiere and After Effects each get their own folder.
+export const PANEL_DIRS = {
+  ppro: path.join(os.homedir(), "AdobeMCP", "ppro-bridge"),
+  ae: path.join(os.homedir(), "AdobeMCP", "ae-bridge"),
+};
+export const PPRO_BRIDGE_DIR = PANEL_DIRS.ppro;
+for (const d of Object.values(PANEL_DIRS)) fs.mkdirSync(d, { recursive: true });
 
 // ---------------------------------------------------------------------------
 // App registry
@@ -138,7 +143,8 @@ function writeHarnessed(appKey, userCode, resultPath, scriptPath) {
   const app = APPS[appKey];
   const undoOpen = app.undoGroup ? "app.beginUndoGroup('adobe-mcp');" : "";
   const undoClose = app.undoGroup ? "app.endUndoGroup();" : "";
-  const wrapped = HARNESS.replace(/__RESULT_PATH__/g, () => jsxString(resultPath))
+  // resultPath null = panel route: the harness returns its JSON and the panel writes the file.
+  const wrapped = HARNESS.replace(/__RESULT_PATH__/g, () => (resultPath === null ? "null" : jsxString(resultPath)))
     .replace(/__USER_CODE__/g, () => userCode)
     .replace(/__UNDO_OPEN__/g, () => undoOpen)
     .replace(/__UNDO_CLOSE__/g, () => undoClose);
@@ -173,12 +179,34 @@ async function awaitResultFile(resultPath, timeoutMs, failMsg) {
   return parsed.result;
 }
 
-export function pproPanelAlive() {
-  const hb = path.join(PPRO_BRIDGE_DIR, "heartbeat");
+/** True when the MCP Bridge panel inside that app has written a heartbeat in the last 5 s. */
+export function panelAlive(appKey) {
+  const dir = PANEL_DIRS[appKey];
+  if (!dir) return false;
   try {
-    return Date.now() - Number(fs.readFileSync(hb, "utf8")) < 5000;
+    return Date.now() - Number(fs.readFileSync(path.join(dir, "heartbeat"), "utf8")) < 5000;
   } catch {
     return false;
+  }
+}
+export const pproPanelAlive = () => panelAlive("ppro");
+
+/** Run a harnessed script through the panel: write a command file, wait for the panel's result file. */
+async function runViaPanel(app, appKey, userCode, stamp, resultPath, scriptPath, timeoutMs) {
+  writeHarnessed(appKey, userCode, null, scriptPath);
+  const cmdPath = path.join(PANEL_DIRS[appKey], `cmd_${stamp}.json`);
+  fs.writeFileSync(cmdPath + ".tmp", JSON.stringify({ jsx: scriptPath, result: resultPath }), "utf8");
+  fs.renameSync(cmdPath + ".tmp", cmdPath); // the panel never reads a half-written command
+  try {
+    const result = await awaitResultFile(
+      resultPath,
+      timeoutMs,
+      `${app.label} panel accepted the command but no result appeared within ${timeoutMs / 1000}s. A modal dialog may be open. Script kept: ${scriptPath}`
+    );
+    fs.rmSync(scriptPath, { force: true });
+    return result;
+  } finally {
+    fs.rmSync(cmdPath, { force: true }); // never picked up (panel closed mid-wait): don't run it later
   }
 }
 
@@ -201,11 +229,26 @@ export async function runJSX(appKey, userCode, timeoutMs = 120000) {
 async function runJSXInner(appKey, userCode, timeoutMs = 120000) {
   const app = APPS[appKey];
   if (!app) throw new Error(`Unknown app "${appKey}". Use: ${Object.keys(APPS).join(", ")}`);
-  if (!IS_MAC && !IS_WIN)
-    throw new Error(`Adobe apps need macOS or Windows; this server is running on ${PLATFORM_LABEL}. Blender and texture tools still work here.`);
   const stamp = `${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
   const resultPath = path.join(os.tmpdir(), `adobe_mcp_result_${appKey}_${stamp}.json`);
   const scriptPath = path.join(os.tmpdir(), `adobe_mcp_script_${appKey}_${stamp}.jsx`);
+
+  // After Effects: the panel route needs no scripting preference and no Automation prompt, so it
+  // wins whenever the panel is running. ADOBE_MCP_AE_ROUTE=script forces the old route.
+  if (appKey === "ae" && process.env.ADOBE_MCP_AE_ROUTE !== "script" && panelAlive("ae"))
+    return runViaPanel(app, appKey, userCode, stamp, resultPath, scriptPath, timeoutMs);
+  if (app.bridge === "panel") {
+    if (!panelAlive(appKey))
+      throw new Error(
+        `${app.label}'s MCP Bridge panel is not running. It starts by itself when ${app.label} opens; if it doesn't, ` +
+          "open Window → Extensions → MCP Bridge. Not in the menu? Run `npx @ajsmonty/adobe-mcp install` " +
+          `(copies the panel and enables PlayerDebugMode), restart ${app.label}, then check with \`npx @ajsmonty/adobe-mcp doctor\`.`
+      );
+    return runViaPanel(app, appKey, userCode, stamp, resultPath, scriptPath, timeoutMs);
+  }
+
+  if (!IS_MAC && !IS_WIN)
+    throw new Error(`Adobe apps need macOS or Windows; this server is running on ${PLATFORM_LABEL}. Blender and texture tools still work here.`);
   writeHarnessed(appKey, userCode, resultPath, scriptPath);
 
   if (app.bridge === "osascript" || app.bridge === "com") {
@@ -260,23 +303,7 @@ async function runJSXInner(appKey, userCode, timeoutMs = 120000) {
     return result;
   }
 
-  // panel bridge (Premiere)
-  if (!pproPanelAlive()) {
-    throw new Error(
-      "Premiere mcp-bridge panel is not running. In Premiere: Window → Extensions → MCP Bridge. " +
-        "Not in the menu? Run `npx @ajsmonty/adobe-mcp install` (copies the panel and enables PlayerDebugMode), " +
-        "restart Premiere, then check with `npx @ajsmonty/adobe-mcp doctor`."
-    );
-  }
-  const cmdPath = path.join(PPRO_BRIDGE_DIR, `cmd_${stamp}.json`);
-  fs.writeFileSync(cmdPath, JSON.stringify({ jsx: scriptPath }), "utf8");
-  const result = await awaitResultFile(
-    resultPath,
-    timeoutMs,
-    `Premiere panel accepted the command but no result appeared. A modal dialog may be open, or the JSX failed to parse. Script kept: ${scriptPath}`
-  );
-  fs.rmSync(scriptPath, { force: true });
-  return result;
+  throw new Error(`No route to ${app.label} (bridge "${app.bridge}").`);
 }
 
 // Shared by preview tools: downscale a PNG in place (sips on macOS, System.Drawing on Windows).

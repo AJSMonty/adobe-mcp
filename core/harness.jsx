@@ -1,6 +1,6 @@
 // ae-mcp ExtendScript harness.
 // Wraps user code in a try/catch + undo group, serializes the return value
-// to JSON (ExtendScript is ES3 — no native JSON), writes it to __RESULT_PATH__.
+// to JSON (ExtendScript is ES3 — no native JSON), writes it to __RESULT_PATH__ and returns it.
 (function () {
   function __q(s) {
     s = String(s);
@@ -59,9 +59,14 @@ __USER_CODE__
   } catch (__e) {
     __payload = '{"ok":false,"error":' + __q(__e.toString()) + ',"line":' + (Number(__e.line) || 0) + '}';
   }
-  var __f = new File(__RESULT_PATH__);
-  __f.encoding = 'UTF-8';
-  __f.open('w');
-  __f.write(__payload);
-  __f.close();
+  // Script routes (osascript, COM, AfterFX.exe) read the result file. The CEP panel route passes
+  // null and takes the returned string instead, so the app never needs file-write permission.
+  if (__RESULT_PATH__ !== null) {
+    var __f = new File(__RESULT_PATH__);
+    __f.encoding = 'UTF-8';
+    __f.open('w');
+    __f.write(__payload);
+    __f.close();
+  }
+  return __payload;
 })();

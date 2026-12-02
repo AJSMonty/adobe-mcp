@@ -13,6 +13,7 @@
 - **Texture libraries**: texture_search / texture_download (Poly Haven + ambientCG, CC0, cached), blender_apply_texture, blender_set_hdri.
 - **VFX pipeline**: vfx_plan_creature_shot (physics-derived timing → Blender/Substance/AE tool calls), AE 3D composite script.
 - **Production (from the Barrows line)**: InDesign (state, fill text, export, preview, data merge), Animate (JSFL, state, export), Media Encoder via Premiere, Premiere editing (insert/edit clips, markers, captions, MOGRTs, relink), AE templating and data-driven versions, Photoshop mockups and batch export, Illustrator data merge and palette recolour, batch rename and XMP metadata.
+- **Bridges**: MCP Bridge panel for Premiere Pro and After Effects, starting with the app (no AE scripting preference or Automation prompt); setup tools and a guided prompt inside the chat; steps aside for the Barrows AE Bridge when it is installed.
 - **Workflow**: shared asset registry (workflow_assets), layered handoffs (handoff_import_to_ae, handoff_place_in_ps), per-app script libraries (list_scripts / run_script).
 
 ## Next

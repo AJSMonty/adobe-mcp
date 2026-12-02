@@ -11,6 +11,22 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const WS = fs.mkdtempSync(path.join(os.tmpdir(), "adobe-mcp-test-"));
 
+async function withClient(env, fn) {
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: [path.join(ROOT, "server.mjs")],
+    env: { ...process.env, ADOBE_MCP_WORKSPACE: WS, ...env },
+    stderr: "pipe",
+  });
+  const client = new Client({ name: "test", version: "0.0.0" });
+  await client.connect(transport);
+  try {
+    return await fn(client);
+  } finally {
+    await client.close();
+  }
+}
+
 async function listTools(env = {}) {
   const transport = new StdioClientTransport({
     command: process.execPath,
@@ -80,4 +96,36 @@ test("CLI --version and doctor --json run without an MCP client", async () => {
   const report = JSON.parse(out);
   assert.equal(report.version, v);
   assert.ok(report.checks.length > 3);
+});
+
+test("setup tools: check, release notes and the guided prompt", async () => {
+  await withClient({}, async (client) => {
+    const names = (await client.listTools()).tools.map((t) => t.name);
+    for (const t of ["adobe_setup_check", "adobe_install_panel", "adobe_whats_new"]) assert.ok(names.includes(t), `missing ${t}`);
+    const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
+    const notes = await client.callTool({ name: "adobe_whats_new", arguments: {} });
+    assert.match(notes.content[0].text, new RegExp("^## " + pkg.version.replace(/\./g, "\\.")), "release notes start with this version");
+    const check = JSON.parse((await client.callTool({ name: "adobe_setup_check", arguments: {} })).content[0].text);
+    assert.equal(typeof check.ready, "boolean");
+    assert.ok(check.checks.some((c) => c.area === "adobe-mcp"));
+    const prompts = (await client.listPrompts()).prompts.map((p) => p.name);
+    assert.ok(prompts.includes("setup_adobe"));
+    const prompt = await client.getPrompt({ name: "setup_adobe" });
+    assert.match(prompt.messages[0].content.text, /adobe_setup_check/);
+  });
+});
+
+test("basic After Effects tools step aside when the Barrows AE Bridge is installed", async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "adobe-mcp-barrows-"));
+  const ext = process.platform === "win32"
+    ? path.join(home, "AppData", "Roaming", "Adobe", "CEP", "extensions")
+    : path.join(home, "Library", "Application Support", "Adobe", "CEP", "extensions");
+  fs.mkdirSync(path.join(ext, "com.barrows.ae-bridge", "CSXS"), { recursive: true });
+  fs.writeFileSync(path.join(ext, "com.barrows.ae-bridge", "CSXS", "manifest.xml"), "<ExtensionManifest/>");
+  const env = { HOME: home, USERPROFILE: home, APPDATA: path.join(home, "AppData", "Roaming") };
+  const { names } = await listTools(env);
+  for (const t of ["ae_run_extendscript", "ae_get_state", "ae_save_frame", "ae_render_comp"]) assert.ok(!names.includes(t), `${t} should be hidden`);
+  assert.ok(names.includes("ae_versions_from_data"), "our other AE tools stay");
+  const kept = await listTools({ ...env, ADOBE_MCP_BARROWS: "keep" });
+  assert.ok(kept.names.includes("ae_run_extendscript"), "ADOBE_MCP_BARROWS=keep shows them");
 });

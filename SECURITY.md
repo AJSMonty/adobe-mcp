@@ -33,6 +33,11 @@ Additional notes:
   `blender_apply_texture` / `blender_set_hdri` with a library id) make network calls, and only
   plain GETs to `api.polyhaven.com`, `ambientcg.com` and their download CDNs. They send search
   keywords and asset ids, never your files or scene data.
+- **The MCP Bridge panel** (Premiere Pro and After Effects) opens no port. It reads command files from
+  `~/AdobeMCP/ppro-bridge` / `~/AdobeMCP/ae-bridge` and writes results next to them, so anything that
+  can write to your home folder can already run scripts as you. It starts by itself when those apps open.
+- The **Barrows AE Bridge** is a separate extension with its own security model; adobe-mcp only checks
+  whether it is installed and never talks to it.
 - Library scripts under `scripts/` run with the same privileges; only add scripts you trust.
 
 ## Reporting a vulnerability

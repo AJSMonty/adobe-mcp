@@ -67,3 +67,10 @@ test("Windows InDesign path: COM DoScript mode reports an unregistered app clear
     delete process.env.ID_COM_PROGID;
   }
 });
+
+test("release notes: newest sections first", async () => {
+  const { latestNotes } = await import("../workflow/setup.mjs");
+  const md = "# Changelog\n\n## 2.0.0\n- b\n\n## 1.0.0\n- a\n";
+  assert.equal(latestNotes(md), "## 2.0.0\n- b");
+  assert.equal(latestNotes(md, 5), "## 2.0.0\n- b\n\n## 1.0.0\n- a");
+});

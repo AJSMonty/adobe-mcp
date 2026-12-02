@@ -8,7 +8,7 @@
 
 One MCP server that lets Claude, Cursor or any MCP client work inside **After Effects, Photoshop,
 Illustrator, Premiere Pro and Character Animator**, plus **Blender** and **Substance 3D Painter**, on
-**macOS and Windows**, plus InDesign, Media Encoder and Animate for layout and delivery. 69 tools, full scripting access in every app, inline previews so the model
+**macOS and Windows**, plus InDesign, Media Encoder and Animate for layout and delivery. 72 tools, full scripting access in every app, inline previews so the model
 can see its work, and hand-offs that move assets from one app to the next.
 
 ```bash
@@ -33,7 +33,7 @@ npx -y @ajsmonty/adobe-mcp install --client claude-desktop   # or cursor, windsu
 
 | App | Tools | How it connects (macOS) | How it connects (Windows) |
 |---|---|---|---|
-| After Effects | `ae_*` (7) | AppleScript `DoScript` | `AfterFX.exe -r` |
+| After Effects | `ae_*` (7) | MCP Bridge panel, or AppleScript `DoScript` | MCP Bridge panel, or `AfterFX.exe -r` |
 | Photoshop | `ps_*` (7) | AppleScript `do javascript` | COM `DoJavaScriptFile` |
 | Illustrator | `ai_*` (6) | AppleScript `do javascript` | COM `DoJavaScriptFile` |
 | InDesign | `id_*` (6) | AppleScript `do script` | COM `DoScript` |
@@ -65,9 +65,10 @@ Or limit this package with `ADOBE_MCP_APPS=ae,ps` (keeps the tool list short for
 
 ## Install
 
-You need the Adobe apps you want to drive (and/or Blender, Substance 3D Painter).
-In After Effects, turn on **Preferences → Scripting & Expressions → "Allow Scripts to Write Files and
-Access Network"**.
+You need the Adobe apps you want to drive (and/or Blender, Substance 3D Painter). For Premiere Pro
+and After Effects, run `npx -y @ajsmonty/adobe-mcp install` once (or ask Claude to "set up Adobe",
+which uses the `adobe_install_panel` tool): it adds the MCP Bridge panel, which then starts by itself
+whenever those apps open.
 
 ### Claude Desktop: one click (no Node needed)
 
@@ -142,11 +143,11 @@ git clone https://github.com/AJSMonty/adobe-mcp.git && cd adobe-mcp && npm insta
 
 | App | One-time setup |
 |---|---|
-| After Effects | Turn on "Allow Scripts to Write Files and Access Network" (above). AE must be open with a project (the empty default is fine). |
+| After Effects | Install the MCP Bridge panel (above) and restart AE: scripts then go through it, with no preference to change and no Automation prompt. Without the panel, turn on Preferences → Scripting & Expressions → "Allow Scripts to Write Files and Access Network". AE must be open with a project (the empty default is fine). |
 | Photoshop, Illustrator, InDesign | Nothing. macOS asks for Automation permission on first use: click Allow. |
 | Media Encoder | Nothing extra: the `ame_*` tools hand work to Media Encoder through Premiere Pro, so Premiere (and its panel) must be open. |
 | Animate | Nothing. Animate must be open with no dialog showing. |
-| Premiere Pro | `npx -y @ajsmonty/adobe-mcp install` copies the MCP Bridge panel and enables `PlayerDebugMode`; restart Premiere and open Window → Extensions → MCP Bridge. Keep the panel open. |
+| Premiere Pro | Install the MCP Bridge panel (above) and restart Premiere: it starts by itself from then on (or open Window → Extensions → MCP Bridge). |
 | Character Animator | Nothing: puppets are built in Photoshop, then opened in Character Animator. |
 | Blender | Background mode works out of the box. For live mode, install `bridges/blender/adobe_mcp_bridge.py` as an add-on. |
 | Substance 3D Painter | Start it with `--enable-remote-scripting` (see the 3D section). |
@@ -158,9 +159,22 @@ npx -y @ajsmonty/adobe-mcp doctor          # what's installed, running and confi
 npx -y @ajsmonty/adobe-mcp doctor --live   # also runs a one-line script in each open app
 ```
 
-It checks Node, the workspace folder, every Adobe app, AE's scripting preference, the Premiere panel
-and `PlayerDebugMode`, COM availability on Windows, Blender and Substance, and prints the fix for
-anything that fails. `--json` gives machine-readable output.
+It checks Node, the workspace folder, every Adobe app, the MCP Bridge panel (installed, up to date,
+running in Premiere and After Effects) and `PlayerDebugMode`, AE's scripting preference when the
+panel isn't running, COM availability on Windows, the Barrows AE Bridge, Blender and Substance, and
+prints the fix for anything that fails. `--json` gives machine-readable output.
+
+**From inside the chat:** the same checks are the `adobe_setup_check` tool, the installer is
+`adobe_install_panel`, and the `setup_adobe` prompt ("Set up Adobe for Claude") walks through both.
+`adobe_whats_new` shows the release notes.
+
+### Using the Barrows AE Bridge too
+
+The Barrows AE Bridge is a separate extension with its own installer. Install both and Claude gets
+both tool sets. When adobe-mcp sees the Barrows extension, it hides the four basic After Effects
+tools that Barrows covers (`ae_run_extendscript`, `ae_get_state`, `ae_save_frame`, `ae_render_comp`)
+so there's one obvious choice; its other After Effects tools stay. Set `ADOBE_MCP_BARROWS=keep` to
+show them anyway.
 
 ## Tools
 
@@ -352,12 +366,12 @@ Run `npx -y @ajsmonty/adobe-mcp doctor --live` first. Common cases:
 
 | Symptom | Fix |
 |---|---|
-| "no result file appeared" from AE | Turn on "Allow Scripts to Write Files and Access Network" and restart AE. |
+| "no result file appeared" from AE | Install the MCP Bridge panel and restart AE (recommended), or turn on "Allow Scripts to Write Files and Access Network". |
 | Timeouts | The app is showing a modal dialog: dismiss it. Long renders: raise `timeout_seconds`, and check the output file before re-running. |
 | macOS: "not authorized" / -1743 | System Settings → Privacy & Security → Automation → allow your MCP client to control the app. Each new client (Cursor, a different terminal) asks once. |
 | Windows: `COM_CREATE_FAILED 0x800401f3` | The app isn't registered for COM: open it once normally, or set `PS_COM_PROGID` / `AI_COM_PROGID`. |
 | Windows: `0x80070005` Access denied | Run the Adobe app and the MCP client at the same privilege level. |
-| "Premiere mcp-bridge panel is not running" | `npx -y @ajsmonty/adobe-mcp install`, restart Premiere, open Window → Extensions → MCP Bridge. |
+| "MCP Bridge panel is not running" | `npx -y @ajsmonty/adobe-mcp install`, restart Premiere / After Effects. If it still doesn't start by itself, open Window → Extensions → MCP Bridge. |
 | Client shows no tools (Windows) | Use `"command": "cmd", "args": ["/c", "npx", ...]` in the config. |
 | Client shows no tools (macOS, nvm) | GUI apps can't see nvm's Node; install Node from nodejs.org or Homebrew. |
 
@@ -373,13 +387,16 @@ Run `npx -y @ajsmonty/adobe-mcp doctor --live` first. Common cases:
 | `AN_EXE` (Windows), `AN_APP_PATH` (macOS) | newest installed | Where Animate is. |
 | `BLENDER_PATH`, `BLENDER_MCP_PORT` | auto, `9877` | Blender executable, live add-on port. |
 | `SUBSTANCE_PAINTER_PORT` | `60041` | Substance remote-scripting port. |
+| `ADOBE_MCP_AE_ROUTE` | panel when running | `script` forces After Effects onto AppleScript / `AfterFX.exe` even when the panel is up. |
+| `ADOBE_MCP_BARROWS` | auto | `keep` shows the basic AE tools even when the Barrows AE Bridge is installed. |
 | `ADOBE_MCP_TELEMETRY`, `ADOBE_MCP_TELEMETRY_URL` | off | Opt-in anonymous usage counts (see below). |
 
 ## Real limits
 
 - These are scripting bridges into desktop apps. The app must be installed, and usually open.
 - A modal dialog in any app blocks its bridge until someone dismisses it.
-- The Premiere panel is unsigned, which is why `PlayerDebugMode` is needed.
+- The MCP Bridge panel is unsigned, which is why `PlayerDebugMode` is needed. It talks to the server
+  only through files in `~/AdobeMCP/ppro-bridge` and `~/AdobeMCP/ae-bridge`: no network port.
 - Character Animator has no scripting API: puppets are authored in Photoshop around it.
 - The Blender add-on and Substance remote scripting listen on localhost without authentication.
   Read [SECURITY.md](SECURITY.md).
