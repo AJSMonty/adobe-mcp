@@ -6,6 +6,9 @@
  * Bridges MCP tool calls into each app's scripting engine:
  *   AE                 → macOS: osascript DoScript · Windows: AfterFX.exe -r            → ExtendScript
  *   Photoshop / Illus. → macOS: osascript do javascript · Windows: COM DoJavaScriptFile → ExtendScript
+ *   InDesign           → macOS: osascript do script · Windows: COM DoScript                → ExtendScript
+ *   Animate            → .jsfl handed to Animate on the command line (result via file)
+ *   Media Encoder      → through Premiere's app.encoder (ame_* tools)
  *   Premiere Pro       → mcp-bridge CEP panel (command-file handoff, both OSes)
  *   Character Animator → integrated around (PSD puppet authoring via Photoshop)
  *   Blender            → Python (bpy) via live add-on socket or headless background process
@@ -34,19 +37,25 @@ const { register: registerWorkflow, makeRegisterAsset } = await import("./workfl
 const { register: registerKnowledge, instructionsDigest } = await import("./knowledge/knowledge.mjs");
 const { instrument } = await import("./core/telemetry.mjs");
 
-/** Tool sets that can be switched with ADOBE_MCP_APPS. Workflow + knowledge are always on. */
+/** Tool sets that can be switched with ADOBE_MCP_APPS: each is a list of [module, export]. Workflow + knowledge are always on. */
 export const MODULES = {
-  ae: "./adapters/ae.mjs",
-  ps: "./adapters/ps.mjs",
-  ai: "./adapters/ai.mjs",
-  ppro: "./adapters/ppro.mjs",
-  ch: "./adapters/ch.mjs",
-  blender: "./adapters/blender.mjs",
-  substance: "./adapters/substance.mjs",
-  textures: "./adapters/texlib.mjs",
-  vfx: "./workflow/vfx.mjs",
+  ae: [["./adapters/ae.mjs", "register"], ["./adapters/ae_more.mjs", "register"]],
+  ps: [["./adapters/ps.mjs", "register"], ["./adapters/ps_ai_more.mjs", "registerPS"]],
+  ai: [["./adapters/ai.mjs", "register"], ["./adapters/ps_ai_more.mjs", "registerAI"]],
+  id: [["./adapters/id.mjs", "register"]],
+  ppro: [["./adapters/ppro.mjs", "register"], ["./adapters/ppro_more.mjs", "register"]],
+  an: [["./adapters/an.mjs", "register"]],
+  ch: [["./adapters/ch.mjs", "register"]],
+  blender: [["./adapters/blender.mjs", "register"]],
+  substance: [["./adapters/substance.mjs", "register"]],
+  textures: [["./adapters/texlib.mjs", "register"]],
+  vfx: [["./workflow/vfx.mjs", "register"]],
+  files: [["./adapters/assets.mjs", "register"]],
 };
-const ALIASES = { aftereffects: "ae", photoshop: "ps", illustrator: "ai", premiere: "ppro", characteranimator: "ch", texlib: "textures" };
+const ALIASES = {
+  aftereffects: "ae", photoshop: "ps", illustrator: "ai", indesign: "id", premiere: "ppro", premierepro: "ppro",
+  mediaencoder: "ppro", ame: "ppro", animate: "an", characteranimator: "ch", texlib: "textures", assets: "files",
+};
 
 function enabledModules(spec = process.env.ADOBE_MCP_APPS) {
   if (!spec || !spec.trim() || spec.trim() === "all") return Object.keys(MODULES);
@@ -77,7 +86,7 @@ const ctx = {
   registerAsset: makeRegisterAsset(),
 };
 
-for (const k of enabled) (await import(MODULES[k])).register(server, ctx);
+for (const k of enabled) for (const [file, fn] of MODULES[k]) (await import(file))[fn](server, ctx);
 registerWorkflow(server, ctx);
 registerKnowledge(server, ctx);
 

@@ -75,6 +75,7 @@ export function aeExecutable() {
 export const COM_PROGIDS = {
   ps: () => process.env.PS_COM_PROGID || "Photoshop.Application",
   ai: () => process.env.AI_COM_PROGID || "Illustrator.Application",
+  id: () => process.env.ID_COM_PROGID || "InDesign.Application",
 };
 
 /** Per-user CEP extensions folder (no admin rights needed). */
@@ -127,6 +128,9 @@ export const PROCESS_NAMES = {
   ch: IS_WIN ? ["character animator.exe"] : ["character animator"],
   blender: IS_WIN ? ["blender.exe"] : ["blender"],
   substance: IS_WIN ? ["adobe substance 3d painter.exe"] : ["adobe substance 3d painter"],
+  id: IS_WIN ? ["indesign.exe"] : ["adobe indesign"],
+  an: IS_WIN ? ["animate.exe"] : ["adobe animate"],
+  ame: IS_WIN ? ["adobe media encoder.exe"] : ["adobe media encoder"],
 };
 
 /** true / false, or null when the process list is unavailable (callers must not block on null). */

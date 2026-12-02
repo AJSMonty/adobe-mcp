@@ -68,6 +68,17 @@ export const APPS = {
     undoGroup: false,
     writePrefHint: "",
   },
+  id: {
+    label: "InDesign",
+    bridge: IS_WIN ? "com" : "osascript",
+    appName: () => macAppName(/^Adobe InDesign/i, "Adobe InDesign 2026", "ID_APP_NAME"),
+    progId: COM_PROGIDS.id,
+    comMode: "doscript",
+    osa: (app, jsxPath) =>
+      `tell application "${app}" to do script "$.evalFile(new File('${jsxPath}'))" language javascript`,
+    undoGroup: false,
+    writePrefHint: "",
+  },
   ppro: {
     label: "Premiere Pro",
     bridge: "panel",
@@ -111,7 +122,7 @@ export function launchFailureHint(app, err, timeoutMs, scriptPath) {
     return ` macOS blocked Automation permission for ${app.label} — approve in System Settings → Privacy & Security → Automation.`;
   // Windows COM errors (run_com.js prints COM_CREATE_FAILED / COM_CALL_FAILED 0x<hresult>)
   if (/COM_CREATE_FAILED/.test(msg) && /800401f3|800a01ad|80040154/i.test(msg))
-    return ` ${app.label} is not registered for COM automation — is it installed? Run it once as a normal user, or set ${app.label === "Photoshop" ? "PS" : "AI"}_COM_PROGID (e.g. "Photoshop.Application.200").`;
+    return ` ${app.label} is not registered for COM automation — is it installed? Run it once as a normal user, or set ${{ Photoshop: "PS", Illustrator: "AI", InDesign: "ID" }[app.label] || "PS"}_COM_PROGID (e.g. "Photoshop.Application.200").`;
   if (/COM_CREATE_FAILED/.test(msg) && /80080005|800706ba|80010001/i.test(msg))
     return ` ${app.label} did not answer COM — it may be starting up or showing a modal dialog. Try again once it is idle.`;
   if (/COM_CREATE_FAILED/.test(msg) && /80070005/i.test(msg))
@@ -200,7 +211,8 @@ async function runJSXInner(appKey, userCode, timeoutMs = 120000) {
   if (app.bridge === "osascript" || app.bridge === "com") {
     try {
       if (app.bridge === "osascript") await osascript(app.osa(app.appName(), scriptPath), timeoutMs);
-      else await exec("cscript.exe", ["//nologo", "//E:JScript", COM_RUNNER, app.progId(), scriptPath], timeoutMs);
+      else
+        await exec("cscript.exe", ["//nologo", "//E:JScript", COM_RUNNER, app.progId(), scriptPath, ...(app.comMode ? [app.comMode] : [])], timeoutMs);
     } catch (err) {
       fs.rmSync(resultPath, { force: true });
       const msg = String(err.stderr || err.message || err).trim();

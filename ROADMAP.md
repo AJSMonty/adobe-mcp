@@ -12,16 +12,15 @@
 - **Substance 3D Painter**: run_python (remote scripting), get_state, bake_mesh_maps, export_textures; creature skin look-dev script.
 - **Texture libraries**: texture_search / texture_download (Poly Haven + ambientCG, CC0, cached), blender_apply_texture, blender_set_hdri.
 - **VFX pipeline**: vfx_plan_creature_shot (physics-derived timing → Blender/Substance/AE tool calls), AE 3D composite script.
+- **Production (from the Barrows line)**: InDesign (state, fill text, export, preview, data merge), Animate (JSFL, state, export), Media Encoder via Premiere, Premiere editing (insert/edit clips, markers, captions, MOGRTs, relink), AE templating and data-driven versions, Photoshop mockups and batch export, Illustrator data merge and palette recolour, batch rename and XMP metadata.
 - **Workflow**: shared asset registry (workflow_assets), layered handoffs (handoff_import_to_ae, handoff_place_in_ps), per-app script libraries (list_scripts / run_script).
 
 ## Next
-0. **Windows field testing** of the COM / AfterFX bridges across app versions; a signed Premiere panel (ZXP) so PlayerDebugMode is no longer needed.
-1. **InDesign + Media Encoder** (osascript pattern, near-free): layout/data-merge tools; AME render matrix + watch folders.
+1. **Windows field testing** of the COM / AfterFX bridges across app versions; a signed Premiere panel (ZXP) so PlayerDebugMode is no longer needed.
 2. **Audition** (reuse the CEP panel bridge): VO cleanup, loudness normalization.
-3. **Animate** (JSFL via file-open bridge): frame animation, sprite sheets.
-4. **Character Animator MIDI triggers**: virtual MIDI device to fire CH behaviors programmatically.
-5. **Pipelines**: named multi-app recipes (brand promo, puppet show, deliverable matrix).
-6. **3D**: armature retargeting for the creature walk (drive rig bones, not just proxies); Substance 3D Stager / Designer via the Python bridge (Dimension has no API — file-based shim only).
+3. **Character Animator MIDI triggers**: virtual MIDI device to fire CH behaviors programmatically.
+4. **Pipelines**: named multi-app recipes (brand promo, puppet show, deliverable matrix).
+5. **3D**: armature retargeting for the creature walk (drive rig bones, not just proxies); Substance 3D Stager / Designer via the Python bridge (Dimension has no API — file-based shim only).
 
 ## Known constraints
 - Windows bridges are CI-tested up to the app boundary; they need confirmation on real Windows installs. AE on Windows must already be open (AfterFX.exe -r).

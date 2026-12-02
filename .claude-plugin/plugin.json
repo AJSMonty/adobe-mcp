@@ -1,12 +1,12 @@
 {
   "name": "adobe-mcp",
   "version": "1.3.0",
-  "description": "Drive After Effects, Photoshop, Illustrator, Premiere Pro, Character Animator, Blender and Substance 3D Painter from Claude Code: 41 MCP tools, a working-rules skill and a /adobe-doctor setup check.",
+  "description": "Drive After Effects, Photoshop, Illustrator, InDesign, Premiere Pro, Media Encoder, Animate, Character Animator, Blender and Substance 3D Painter from Claude Code: 69 MCP tools, a working-rules skill and a /adobe-doctor setup check.",
   "author": { "name": "AJ Montgomery", "url": "https://github.com/AJSMonty" },
   "homepage": "https://github.com/AJSMonty/adobe-mcp#readme",
   "repository": "https://github.com/AJSMonty/adobe-mcp",
   "license": "MIT",
-  "keywords": ["adobe", "after-effects", "photoshop", "illustrator", "premiere-pro", "character-animator", "blender", "substance-3d-painter", "mcp"],
+  "keywords": ["adobe", "after-effects", "photoshop", "illustrator", "premiere-pro", "indesign", "media-encoder", "animate", "character-animator", "blender", "substance-3d-painter", "mcp"],
   "mcpServers": {
     "adobe": {
       "command": "npx",

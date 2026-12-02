@@ -1,7 +1,7 @@
 {
   "name": "@ajsmonty/adobe-mcp",
   "version": "1.3.0",
-  "description": "MCP server for After Effects, Photoshop, Illustrator, Premiere Pro, Character Animator, Blender and Substance 3D Painter: 41 tools for AI automation from Claude, Cursor or any MCP client (macOS + Windows)",
+  "description": "MCP server for After Effects, Photoshop, Illustrator, InDesign, Premiere Pro, Media Encoder, Animate, Character Animator, Blender and Substance 3D Painter: 69 tools for AI automation from Claude, Cursor or any MCP client (macOS + Windows)",
   "type": "module",
   "bin": {
     "adobe-mcp": "server.mjs"
@@ -44,6 +44,16 @@
     "premiere",
     "adobe-premiere-pro",
     "premiere-pro-mcp",
+    "indesign",
+    "adobe-indesign",
+    "indesign-mcp",
+    "media-encoder",
+    "adobe-media-encoder",
+    "animate",
+    "adobe-animate",
+    "data-merge",
+    "templates",
+    "batch-export",
     "character-animator",
     "adobe-character-animator",
     "blender",

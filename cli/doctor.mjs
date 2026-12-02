@@ -25,6 +25,9 @@ const APPS = [
   { key: "ps", label: "Photoshop", pattern: /^Adobe Photoshop/i },
   { key: "ai", label: "Illustrator", pattern: /^Adobe Illustrator/i },
   { key: "ppro", label: "Premiere Pro", pattern: /^Adobe Premiere Pro/i },
+  { key: "id", label: "InDesign", pattern: /^Adobe InDesign/i },
+  { key: "an", label: "Animate", pattern: /^Adobe Animate/i },
+  { key: "ame", label: "Media Encoder", pattern: /^Adobe Media Encoder/i },
   { key: "ch", label: "Character Animator", pattern: /^Adobe Character Animator/i },
   { key: "substance", label: "Substance 3D Painter", pattern: /^Adobe Substance 3D Painter/i },
 ];
@@ -150,10 +153,12 @@ export async function doctor(flags) {
       "the first tool call per app (and per MCP client) asks for Automation permission: click Allow",
       "If you clicked Don't Allow: System Settings → Privacy & Security → Automation → enable the Adobe app under your MCP client."
     );
-  if (IS_WIN && (installed.ps || installed.ai)) {
+  if (installed.ame && !installed.ppro)
+    add("warn", "Media Encoder", "the ame_* tools reach Media Encoder through Premiere Pro, which isn't installed");
+  if (IS_WIN && (installed.ps || installed.ai || installed.id)) {
     const cs = await run("cscript.exe", ["//nologo", "//?"]);
-    if (cs.ok || /usage/i.test(cs.stdout + cs.stderr)) add("ok", "Windows COM", "cscript.exe available for Photoshop/Illustrator COM");
-    else add("fail", "Windows COM", "cscript.exe (Windows Script Host) is unavailable", "Ask IT to allow Windows Script Host; it is needed for Photoshop/Illustrator.");
+    if (cs.ok || /usage/i.test(cs.stdout + cs.stderr)) add("ok", "Windows COM", "cscript.exe available for Photoshop/Illustrator/InDesign COM");
+    else add("fail", "Windows COM", "cscript.exe (Windows Script Host) is unavailable", "Ask IT to allow Windows Script Host; it is needed for Photoshop, Illustrator and InDesign.");
     add("info", "Windows COM", "run the Adobe apps and your MCP client at the same privilege level (both normal, or both as administrator)");
   }
 
@@ -176,6 +181,7 @@ export async function doctor(flags) {
       ["ae", "After Effects", "return app.version;"],
       ["ps", "Photoshop", "return app.version;"],
       ["ai", "Illustrator", "return app.version;"],
+      ["id", "InDesign", "return app.version;"],
     ]) {
       if (!installed[key] || !(await isAppRunning(key, procs))) continue;
       try {
