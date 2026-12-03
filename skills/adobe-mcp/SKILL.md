@@ -10,8 +10,9 @@ someone's live project: look first, change in small steps, and check your work v
 
 ## Before you start
 
-- If tools are missing or every call fails, run `npx -y @ajsmonty/adobe-mcp doctor --live` (or the
-  `/adobe-doctor` command) and fix what it reports before writing scripts.
+- If tools are missing or every call fails, call `adobe_setup_check` (or run
+  `npx -y @ajsmonty/adobe-mcp doctor --live`, or the `/adobe-doctor` command) and fix what it reports
+  before writing scripts. `adobe_install_panel` installs the Premiere / After Effects panel; ask first.
 - Read state before writing: `ae_get_state`, `ps_get_state`, `ai_get_state`, `ppro_get_state`,
   `blender_get_state`, `substance_get_state`.
 - `knowledge_search` before anything unusual. Failed scripts automatically come back with matching
@@ -49,7 +50,9 @@ someone's live project: look first, change in small steps, and check your work v
 - macOS: the first call per app asks for Automation permission; the user must click Allow.
 - Windows: Photoshop and Illustrator are reached over COM, After Effects through `AfterFX.exe -r`
   (AE must already be open). The Adobe app and the MCP client must run at the same privilege level.
-- Premiere needs the MCP Bridge panel open (Window → Extensions → MCP Bridge); install it with
-  `npx -y @ajsmonty/adobe-mcp install`.
+- Premiere needs the MCP Bridge panel, and After Effects works best with it; it starts by itself when
+  the app opens once installed (`adobe_install_panel` or `npx -y @ajsmonty/adobe-mcp install`).
+- For templates and versions, prefer `ae_template_fill` / `ae_versions_from_data`, `ai_data_merge`,
+  `id_data_merge` and `ps_replace_smart_object` over hand-written scripts.
 - These tools run code with the user's permissions inside their apps. Do not delete or overwrite
   their files or projects without asking.

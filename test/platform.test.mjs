@@ -129,7 +129,14 @@ test("Windows COM path: runJSX reaches cscript and reports an unregistered app c
 
 test("Windows After Effects path: clear error when AE is not open or not installed", { skip: !IS_WIN }, async () => {
   const { runJSX } = await import("../core/bridge.mjs");
-  await assert.rejects(runJSX("ae", "return 1;", 5000), /After Effects not found|Is After Effects open\?/);
+  // Pin the script route: a panel heartbeat in this user's ~/AdobeMCP (a real AE, or another run)
+  // would otherwise send the call through the panel instead.
+  process.env.ADOBE_MCP_AE_ROUTE = "script";
+  try {
+    await assert.rejects(runJSX("ae", "return 1;", 5000), /After Effects not found|Is After Effects open\?/);
+  } finally {
+    delete process.env.ADOBE_MCP_AE_ROUTE;
+  }
 });
 
 test("JSX string literals escape non-ASCII paths (e.g. C:\\Users\\José)", async () => {

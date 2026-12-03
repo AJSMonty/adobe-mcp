@@ -18,6 +18,9 @@ import {
   run,
 } from "../core/platform.mjs";
 import { PANEL_ID } from "./install.mjs";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 import { PKG } from "./index.mjs";
 
 const APPS = [
@@ -86,7 +89,8 @@ async function playerDebugMode() {
   return on;
 }
 
-export async function doctor(flags) {
+/** Every check as data: [{status: ok|warn|fail|info, area, message, fix?}]. Prints nothing. */
+export async function collectChecks(flags = {}) {
   const checks = [];
   const add = (status, area, message, fix) => checks.push({ status, area, message, ...(fix ? { fix } : {}) });
 
@@ -119,11 +123,17 @@ export async function doctor(flags) {
     add("ok", app.label, `${path.basename(dirs[dirs.length - 1])}${running ? ", running" : ", not running"}`);
   }
 
+  const { panelAlive } = await import("../core/bridge.mjs");
   if (installed.ae) {
-    if (IS_WIN && !aeExecutable())
+    const aePanel = panelAlive("ae");
+    if (aePanel) add("ok", "After Effects", "MCP Bridge panel is running: scripts go through it (no scripting preference or Automation prompt needed)");
+    else add("info", "After Effects", "MCP Bridge panel not running, so scripts use the fallback route below", `Run \`npx -y ${PKG.name} install\` and restart After Effects; the panel then starts by itself.`);
+    if (IS_WIN && !aeExecutable() && !aePanel)
       add("fail", "After Effects", "AfterFX.exe not found", "Set AE_EXE to the full path of AfterFX.exe.");
     const pref = aeScriptingPref();
-    if (pref?.enabled === false)
+    if (aePanel) {
+      // The panel route doesn't need the preference; nothing to check.
+    } else if (pref?.enabled === false)
       add(
         "fail",
         "After Effects",
@@ -134,17 +144,28 @@ export async function doctor(flags) {
     else add("warn", "After Effects", "could not read AE prefs to confirm scripting file access", "Make sure Preferences → Scripting & Expressions → \"Allow Scripts to Write Files and Access Network\" is ticked.");
   }
 
-  if (installed.ppro) {
+  if (installed.ppro || installed.ae) {
     const panel = path.join(cepExtensionsDir(), PANEL_ID);
-    if (fs.existsSync(path.join(panel, "CSXS", "manifest.xml"))) add("ok", "Premiere panel", `installed at ${panel}`);
-    else add("fail", "Premiere panel", "MCP Bridge CEP panel not installed", `Run: npx -y ${PKG.name} install`);
+    const needed = installed.ppro ? "fail" : "info"; // Premiere can't work without it; AE has a fallback
+    if (fs.existsSync(path.join(panel, "CSXS", "manifest.xml"))) {
+      const v = (fs.readFileSync(path.join(panel, "CSXS", "manifest.xml"), "utf8").match(/ExtensionBundleVersion="([^"]+)"/) || [])[1];
+      const current = (fs.readFileSync(path.join(ROOT, "cep", "mcp-bridge", "CSXS", "manifest.xml"), "utf8").match(/ExtensionBundleVersion="([^"]+)"/) || [])[1];
+      if (v && current && v !== current)
+        add("warn", "MCP Bridge panel", `installed version ${v} is older than this release's ${current}`, `Run: npx -y ${PKG.name} install`);
+      else add("ok", "MCP Bridge panel", `installed at ${panel}`);
+    } else add(needed, "MCP Bridge panel", "not installed", `Run: npx -y ${PKG.name} install`);
     const dbg = await playerDebugMode();
-    if (dbg.length) add("ok", "Premiere panel", `PlayerDebugMode on for CSXS ${dbg.join(", ")}`);
-    else add("fail", "Premiere panel", "PlayerDebugMode is off, so Premiere will not load the unsigned panel", `Run: npx -y ${PKG.name} install`);
-    const { pproPanelAlive } = await import("../core/bridge.mjs");
-    if (pproPanelAlive()) add("ok", "Premiere panel", "panel is running (heartbeat fresh)");
-    else add("info", "Premiere panel", "panel not running", "In Premiere: Window → Extensions → MCP Bridge.");
+    if (dbg.length) add("ok", "MCP Bridge panel", `PlayerDebugMode on for CSXS ${dbg.join(", ")}`);
+    else add(needed, "MCP Bridge panel", "PlayerDebugMode is off, so the apps won't load the unsigned panel", `Run: npx -y ${PKG.name} install`);
+    if (installed.ppro) {
+      if (panelAlive("ppro")) add("ok", "Premiere panel", "running (heartbeat fresh)");
+      else add("info", "Premiere panel", "not running", "It starts when Premiere opens; or open Window → Extensions → MCP Bridge.");
+    }
   }
+
+  const { barrowsInstalled, SUPERSEDED_BY_BARROWS } = await import("../core/barrows.mjs");
+  if (barrowsInstalled())
+    add("info", "Barrows AE Bridge", `installed: ${[...SUPERSEDED_BY_BARROWS].join(", ")} are hidden so Claude uses the Barrows After Effects tools`, "Set ADOBE_MCP_BARROWS=keep to show them anyway.");
 
   if (IS_MAC && (installed.ae || installed.ps || installed.ai))
     add(
@@ -193,7 +214,11 @@ export async function doctor(flags) {
     }
   }
 
-  // --- report ------------------------------------------------------------------
+  return checks;
+}
+
+export async function doctor(flags) {
+  const checks = await collectChecks(flags);
   if (flags.json) console.log(JSON.stringify({ version: PKG.version, platform: process.platform, checks }, null, 2));
   else {
     const tag = { ok: "[ OK ]", warn: "[WARN]", fail: "[FAIL]", info: "[ -- ]" };

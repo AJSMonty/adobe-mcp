@@ -45,8 +45,11 @@ export function mergeConfig(existing, entry, name = "adobe") {
   return cfg;
 }
 
+// Output goes through `out` (console by default) so the MCP setup tools can collect it instead:
+// writing to stdout inside the server would corrupt the protocol stream.
+let out = console;
 function log(dry, msg) {
-  console.log(`${dry ? "[dry-run] " : ""}${msg}`);
+  out.log(`${dry ? "[dry-run] " : ""}${msg}`);
 }
 
 async function installPanel(dry) {
@@ -83,14 +86,14 @@ async function installClient(client, apps, dry) {
     if (!r.ok && IS_WIN && (r.code === "ENOENT" || r.code === "EINVAL"))
       r = await run("cmd.exe", ["/d", "/s", "/c", "claude", ...args], { timeout: 30000 });
     if (!r.ok) {
-      console.error(`  could not run the claude CLI (${(r.stderr || r.err?.message || "").trim()}). Run the command above yourself.`);
+      out.error(`  could not run the claude CLI (${(r.stderr || r.err?.message || "").trim()}). Run the command above yourself.`);
       return false;
     }
     return true;
   }
   const file = clientConfigPath(client);
   if (!file) {
-    console.error(`Unknown client "${client}". Use claude-desktop, cursor, windsurf or claude-code.`);
+    out.error(`Unknown client "${client}". Use claude-desktop, cursor, windsurf or claude-code.`);
     return false;
   }
   let existing = {};
@@ -98,7 +101,7 @@ async function installClient(client, apps, dry) {
     try {
       existing = JSON.parse(fs.readFileSync(file, "utf8") || "{}");
     } catch (e) {
-      console.error(`  ${file} is not valid JSON (${e.message}); not touching it. Fix it, or add the entry by hand.`);
+      out.error(`  ${file} is not valid JSON (${e.message}); not touching it. Fix it, or add the entry by hand.`);
       return false;
     }
   }
@@ -109,32 +112,36 @@ async function installClient(client, apps, dry) {
     if (fs.existsSync(file)) fs.copyFileSync(file, `${file}.bak`);
     fs.writeFileSync(file, JSON.stringify(merged, null, 2) + "\n");
   }
-  console.log(`  Restart ${client} to load it.`);
+  out.log(`  Restart ${client} to load it.`);
   return true;
 }
 
-export async function install(flags) {
+/** Install the panel (and optionally a client config). `sink` collects output instead of the console. */
+export async function install(flags, sink = console) {
+  out = sink;
   const dry = !!flags["dry-run"];
   if (!IS_MAC && !IS_WIN) {
-    console.error(`Adobe apps run on macOS and Windows only; this is ${PLATFORM_LABEL}.`);
+    out.error(`Adobe apps run on macOS and Windows only; this is ${PLATFORM_LABEL}.`);
     return 1;
   }
   let ok = true;
-  const hasPremiere = findAdobeInstallDirs(/^Adobe Premiere Pro/i).length > 0;
+  // The panel serves Premiere Pro and After Effects.
+  const hosts = ["Premiere Pro", "After Effects"].filter((n) => findAdobeInstallDirs(new RegExp("^Adobe " + n, "i")).length);
   if (flags["no-panel"]) {
     // skipped on request
-  } else if (!hasPremiere && !flags.panel) {
-    console.log("Premiere Pro not found, so the MCP Bridge panel was not installed (use --panel to install it anyway).");
+  } else if (!hosts.length && !flags.panel) {
+    out.log("Neither Premiere Pro nor After Effects was found, so the MCP Bridge panel was not installed (use --panel to install it anyway).");
   } else {
     await installPanel(dry);
-    console.log("  Restart Premiere Pro, then open Window → Extensions → MCP Bridge.");
+    out.log(`  Restart ${hosts.join(" and ") || "Premiere Pro / After Effects"}: the bridge then starts by itself (or open Window → Extensions → MCP Bridge).`);
   }
   if (flags.client) ok = (await installClient(String(flags.client), flags.apps ? String(flags.apps) : null, dry)) && ok;
-  console.log(`\nNext: npx -y ${PKG_NAME} doctor`);
+  out.log(`\nNext: npx -y ${PKG_NAME} doctor`);
   return ok ? 0 : 1;
 }
 
-export async function uninstall(flags) {
+export async function uninstall(flags, sink = console) {
+  out = sink;
   const dest = panelDest();
   log(!!flags["dry-run"], `remove ${dest}`);
   if (!flags["dry-run"]) fs.rmSync(dest, { recursive: true, force: true });
