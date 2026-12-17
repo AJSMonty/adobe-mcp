@@ -115,17 +115,19 @@ test("setup tools: check, release notes and the guided prompt", async () => {
   });
 });
 
-test("basic After Effects tools step aside when the Barrows AE Bridge is installed", async () => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "adobe-mcp-barrows-"));
+test("basic After Effects tools step aside when a companion AE bridge is installed", async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "adobe-mcp-companion-"));
   const ext = process.platform === "win32"
     ? path.join(home, "AppData", "Roaming", "Adobe", "CEP", "extensions")
     : path.join(home, "Library", "Application Support", "Adobe", "CEP", "extensions");
-  fs.mkdirSync(path.join(ext, "com.barrows.ae-bridge", "CSXS"), { recursive: true });
-  fs.writeFileSync(path.join(ext, "com.barrows.ae-bridge", "CSXS", "manifest.xml"), "<ExtensionManifest/>");
+  fs.mkdirSync(path.join(ext, "com.example.ae-bridge", "CSXS"), { recursive: true });
+  fs.writeFileSync(path.join(ext, "com.example.ae-bridge", "CSXS", "manifest.xml"), "<ExtensionManifest/>");
   const env = { HOME: home, USERPROFILE: home, APPDATA: path.join(home, "AppData", "Roaming") };
-  const { names } = await listTools(env);
+  const unset = await listTools(env);
+  assert.ok(unset.names.includes("ae_run_extendscript"), "nothing is hidden unless ADOBE_MCP_AE_COMPANION is set");
+  const { names } = await listTools({ ...env, ADOBE_MCP_AE_COMPANION: "com.example.ae-bridge" });
   for (const t of ["ae_run_extendscript", "ae_get_state", "ae_save_frame", "ae_render_comp"]) assert.ok(!names.includes(t), `${t} should be hidden`);
   assert.ok(names.includes("ae_versions_from_data"), "our other AE tools stay");
-  const kept = await listTools({ ...env, ADOBE_MCP_BARROWS: "keep" });
-  assert.ok(kept.names.includes("ae_run_extendscript"), "ADOBE_MCP_BARROWS=keep shows them");
+  const other = await listTools({ ...env, ADOBE_MCP_AE_COMPANION: "com.example.not-installed" });
+  assert.ok(other.names.includes("ae_run_extendscript"), "an id that isn't installed hides nothing");
 });

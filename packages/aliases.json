@@ -87,26 +87,6 @@
     ]
   },
   {
-    "name": "premierepro-mcp",
-    "app": "Premiere Pro",
-    "apps": "ppro",
-    "pitch": "insert and trim clips, markers, captions from .srt, MOGRTs with their fields filled, relinking, frame previews, Dynamic Link to After Effects and exports through Media Encoder",
-    "keywords": [
-      "premiere-pro",
-      "premiere",
-      "adobe-premiere-pro",
-      "premierepro-mcp",
-      "premiere-pro-mcp",
-      "video-editing",
-      "media-encoder"
-    ],
-    "setup": "Premiere is reached through a small MCP Bridge panel. Install it once, then restart Premiere; it starts by itself from then on:",
-    "tryIt": [
-      "Put the three clips from my Selects bin on V1 in order and add a marker at each cut.",
-      "Import captions.srt onto the active sequence and export it as H.264 with Media Encoder."
-    ]
-  },
-  {
     "name": "adobe-indesign-mcp",
     "app": "InDesign",
     "apps": "id",

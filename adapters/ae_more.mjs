@@ -1,5 +1,5 @@
 // After Effects: template filling, data-driven versions, render queue / Media Encoder.
-// Ported from the Barrows line of adobe-mcp (contributions by Derrin Byrne).
+// Contributed by Dian Maritz, with Derrin Byrne.
 import { z } from "zod";
 import path from "node:path";
 import fs from "node:fs";

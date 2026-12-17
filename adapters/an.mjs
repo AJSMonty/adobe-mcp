@@ -1,5 +1,5 @@
 // Animate adapter (JSFL, handed to Animate on the command line; result via file).
-// Ported from the Barrows line of adobe-mcp (contributions by Derrin Byrne).
+// Contributed by Dian Maritz, with Derrin Byrne.
 import { z } from "zod";
 import path from "node:path";
 import { runJSFL, lit, esPath } from "../core/helpers.mjs";

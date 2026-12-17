@@ -76,14 +76,14 @@ const enabled = enabledModules();
 const server = new McpServer({ name: "adobe-mcp", version: PKG.version }, { instructions: instructionsDigest() });
 const flush = instrument(server, { version: PKG.version, apps: enabled });
 
-// When the Barrows AE Bridge extension is installed, hide our basic After Effects tools that it
-// covers, so Claude doesn't get two overlapping sets. Our other AE tools stay.
-const { barrowsInstalled, SUPERSEDED_BY_BARROWS } = await import("./core/barrows.mjs");
-if (barrowsInstalled()) {
+// When a companion After Effects bridge (ADOBE_MCP_AE_COMPANION) is installed, hide our basic AE
+// tools that it covers, so Claude doesn't get two overlapping sets. Our other AE tools stay.
+const { companionInstalled, SUPERSEDED_BY_COMPANION } = await import("./core/ae-companion.mjs");
+if (companionInstalled()) {
   const reg = server.registerTool.bind(server);
   server.registerTool = (name, def, handler) => {
     const tool = reg(name, def, handler);
-    if (SUPERSEDED_BY_BARROWS.has(name)) tool.disable();
+    if (SUPERSEDED_BY_COMPANION.has(name)) tool.disable();
     return tool;
   };
 }

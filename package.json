@@ -1,6 +1,6 @@
 {
   "name": "@ajsmonty/adobe-mcp",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "description": "MCP server for After Effects, Photoshop, Illustrator, InDesign, Premiere Pro, Media Encoder, Animate, Character Animator, Blender and Substance 3D Painter: 72 tools for AI automation from Claude, Cursor or any MCP client (macOS + Windows)",
   "type": "module",
   "bin": {
@@ -15,6 +15,10 @@
   },
   "license": "MIT",
   "author": "AJ Montgomery",
+  "contributors": [
+    "Dian Maritz",
+    "Derrin Byrne"
+  ],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/AJSMonty/adobe-mcp.git"
