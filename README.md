@@ -51,7 +51,10 @@ Only need one app? There are single-app editions with the same code:
 [`photoshop-mcp`](https://www.npmjs.com/package/photoshop-mcp),
 [`illustrator-mcp`](https://www.npmjs.com/package/illustrator-mcp),
 [`character-animator-mcp`](https://www.npmjs.com/package/character-animator-mcp),
-[`substance-painter-mcp`](https://www.npmjs.com/package/substance-painter-mcp).
+[`substance-painter-mcp`](https://www.npmjs.com/package/substance-painter-mcp),
+[`premierepro-mcp`](https://www.npmjs.com/package/premierepro-mcp),
+[`adobe-indesign-mcp`](https://www.npmjs.com/package/adobe-indesign-mcp),
+[`media-encoder-mcp`](https://www.npmjs.com/package/media-encoder-mcp).
 Or limit this package with `ADOBE_MCP_APPS=ae,ps` (keeps the tool list short for the model).
 
 ## Try saying

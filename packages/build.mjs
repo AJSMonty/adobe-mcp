@@ -83,7 +83,13 @@ ${cfg("npx", ["-y", a.name])}
 
 Windows: use \`"command": "cmd"\` with \`"args": ["/c", "npx", "-y", "${a.name}"]\`.
 
-Check your setup any time:
+${a.setup ? `${a.setup}
+
+\`\`\`bash
+npx -y ${a.name} install
+\`\`\`
+
+` : ""}Check your setup any time:
 
 \`\`\`bash
 npx -y ${a.name} doctor
