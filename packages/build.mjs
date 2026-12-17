@@ -29,6 +29,7 @@ for (const a of aliases) {
     dependencies: { [main.name]: `^${main.version}` },
     license: main.license,
     author: main.author,
+    contributors: main.contributors,
     homepage: `${REPO}#readme`,
     bugs: main.bugs,
     repository: main.repository,

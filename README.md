@@ -433,7 +433,7 @@ from the Actions tab.
 
 Created by [AJ Montgomery](https://github.com/AJSMonty). The InDesign, Animate, Media Encoder, Premiere
 editing, After Effects templating, Photoshop/Illustrator production and file tools were contributed
-by **Dian Maritz**, with Derrin Byrne.
+by **[Dian Maritz](https://github.com/DianMaritz)**, with Derrin Byrne.
 
 ## License
 

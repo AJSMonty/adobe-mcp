@@ -16,8 +16,13 @@
   "license": "MIT",
   "author": "AJ Montgomery",
   "contributors": [
-    "Dian Maritz",
-    "Derrin Byrne"
+    {
+      "name": "Dian Maritz",
+      "url": "https://github.com/DianMaritz"
+    },
+    {
+      "name": "Derrin Byrne"
+    }
   ],
   "repository": {
     "type": "git",
