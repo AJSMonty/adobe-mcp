@@ -1,5 +1,5 @@
 // Asset tools (what people use Adobe Bridge for): batch rename + XMP metadata.
-// Ported from the Barrows line of adobe-mcp (contributions by Derrin Byrne).
+// Contributed by Dian Maritz, with Derrin Byrne.
 // Renaming is done directly on disk. Metadata uses Adobe's XMP library inside whichever
 // Adobe app is already open (Photoshop, Illustrator, InDesign or After Effects).
 import { z } from "zod";

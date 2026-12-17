@@ -1,6 +1,6 @@
 // Photoshop (registerPS): mockup smart-object replacement, batch resize/export.
 // Illustrator (registerAI): data merge from a spreadsheet, recolour to a palette.
-// Ported from the Barrows line of adobe-mcp (contributions by Derrin Byrne).
+// Contributed by Dian Maritz, with Derrin Byrne.
 // Illustrator: spreadsheet-driven merges, recolour to a brand palette.
 import { z } from "zod";
 import fs from "node:fs";

@@ -21,7 +21,7 @@ export function register(server, { text, errText }) {
       description:
         "Check this computer for everything the Adobe tools need: which Adobe apps (and Blender, Substance) are installed " +
         "and running, the MCP Bridge panel for Premiere Pro and After Effects, PlayerDebugMode, After Effects' scripting " +
-        "preference, Windows COM, and the Barrows AE Bridge. Each problem comes with its fix. live: true also runs a " +
+        "preference, Windows COM, and any companion After Effects bridge. Each problem comes with its fix. live: true also runs a " +
         "one-line script in each open app. Start here when an Adobe tool fails or when someone asks to set things up.",
       inputSchema: { live: z.boolean().optional().describe("Also run a real one-line script in each open app (default false).") },
     },

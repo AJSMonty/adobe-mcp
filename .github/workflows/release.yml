@@ -84,11 +84,14 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           node packages/build.mjs
+          failed=""
           for d in packages/dist/*/; do
             name=$(node -p "require('./$d/package.json').name"); ver=$(node -p "require('./$d/package.json').version")
             if npm view "$name@$ver" version >/dev/null 2>&1; then echo "$name@$ver already published"; continue; fi
-            (cd "$d" && npm publish --provenance --access public)
+            # One rejected package (e.g. npm refusing a look-alike name) must not stop the rest.
+            (cd "$d" && npm publish --provenance --access public) || { echo "::error::npm refused $name@$ver"; failed="$failed $name"; }
           done
+          echo "FAILED_PACKAGES=$failed" >> "$GITHUB_ENV"
 
       - name: Build Claude Desktop bundle
         run: |
@@ -114,3 +117,9 @@ jobs:
           curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz" | tar xz mcp-publisher
           ./mcp-publisher login github-oidc
           ./mcp-publisher publish
+
+      - name: Report packages npm refused
+        if: env.FAILED_PACKAGES != ''
+        run: |
+          echo "::error::Not published:$FAILED_PACKAGES (everything else was released)"
+          exit 1

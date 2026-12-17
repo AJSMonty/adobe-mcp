@@ -1,4 +1,4 @@
-// Shared helpers for the production tool set (ported from the Barrows/Derrin Byrne line of adobe-mcp,
+// Shared helpers for the production tool set (contributed by Dian Maritz, with Derrin Byrne;
 // adapted to core/platform.mjs). CSV rows, safe names, ExtendScript literals, encoder presets,
 // open-app detection and the Animate (JSFL) runner.
 import fs from "node:fs";

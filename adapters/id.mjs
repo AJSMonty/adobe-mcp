@@ -1,5 +1,5 @@
 // InDesign adapter (ExtendScript via AppleScript `do script` on macOS, COM DoScript on Windows).
-// Ported from the Barrows line of adobe-mcp (contributions by Derrin Byrne).
+// Contributed by Dian Maritz, with Derrin Byrne.
 import { z } from "zod";
 import fs from "node:fs";
 import os from "node:os";

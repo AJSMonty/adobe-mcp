@@ -52,7 +52,6 @@ Only need one app? There are single-app editions with the same code:
 [`illustrator-mcp`](https://www.npmjs.com/package/illustrator-mcp),
 [`character-animator-mcp`](https://www.npmjs.com/package/character-animator-mcp),
 [`substance-painter-mcp`](https://www.npmjs.com/package/substance-painter-mcp),
-[`premierepro-mcp`](https://www.npmjs.com/package/premierepro-mcp),
 [`adobe-indesign-mcp`](https://www.npmjs.com/package/adobe-indesign-mcp),
 [`media-encoder-mcp`](https://www.npmjs.com/package/media-encoder-mcp).
 Or limit this package with `ADOBE_MCP_APPS=ae,ps` (keeps the tool list short for the model).
@@ -164,20 +163,20 @@ npx -y @ajsmonty/adobe-mcp doctor --live   # also runs a one-line script in each
 
 It checks Node, the workspace folder, every Adobe app, the MCP Bridge panel (installed, up to date,
 running in Premiere and After Effects) and `PlayerDebugMode`, AE's scripting preference when the
-panel isn't running, COM availability on Windows, the Barrows AE Bridge, Blender and Substance, and
+panel isn't running, COM availability on Windows, any companion After Effects bridge, Blender and Substance, and
 prints the fix for anything that fails. `--json` gives machine-readable output.
 
 **From inside the chat:** the same checks are the `adobe_setup_check` tool, the installer is
 `adobe_install_panel`, and the `setup_adobe` prompt ("Set up Adobe for Claude") walks through both.
 `adobe_whats_new` shows the release notes.
 
-### Using the Barrows AE Bridge too
+### Using another After Effects bridge alongside
 
-The Barrows AE Bridge is a separate extension with its own installer. Install both and Claude gets
-both tool sets. When adobe-mcp sees the Barrows extension, it hides the four basic After Effects
-tools that Barrows covers (`ae_run_extendscript`, `ae_get_state`, `ae_save_frame`, `ae_render_comp`)
-so there's one obvious choice; its other After Effects tools stay. Set `ADOBE_MCP_BARROWS=keep` to
-show them anyway.
+If you also use a separate After Effects bridge extension, set `ADOBE_MCP_AE_COMPANION` to its CEP
+extension id (for example `com.example.ae-bridge`). When that extension is installed, adobe-mcp hides
+the four basic After Effects tools it covers (`ae_run_extendscript`, `ae_get_state`, `ae_save_frame`,
+`ae_render_comp`) so Claude has one obvious choice; its other After Effects tools stay. adobe-mcp only
+checks whether the extension is installed and never talks to it.
 
 ## Tools
 
@@ -391,7 +390,7 @@ Run `npx -y @ajsmonty/adobe-mcp doctor --live` first. Common cases:
 | `BLENDER_PATH`, `BLENDER_MCP_PORT` | auto, `9877` | Blender executable, live add-on port. |
 | `SUBSTANCE_PAINTER_PORT` | `60041` | Substance remote-scripting port. |
 | `ADOBE_MCP_AE_ROUTE` | panel when running | `script` forces After Effects onto AppleScript / `AfterFX.exe` even when the panel is up. |
-| `ADOBE_MCP_BARROWS` | auto | `keep` shows the basic AE tools even when the Barrows AE Bridge is installed. |
+| `ADOBE_MCP_AE_COMPANION` | unset | CEP extension id of a companion After Effects bridge; when it is installed, the four basic AE tools step aside. |
 | `ADOBE_MCP_TELEMETRY`, `ADOBE_MCP_TELEMETRY_URL` | off | Opt-in anonymous usage counts (see below). |
 
 ## Real limits
@@ -433,8 +432,8 @@ from the Actions tab.
 ## Credits
 
 Created by [AJ Montgomery](https://github.com/AJSMonty). The InDesign, Animate, Media Encoder, Premiere
-editing, After Effects templating, Photoshop/Illustrator production and file tools come from the
-Barrows line of adobe-mcp, with contributions by Derrin Byrne.
+editing, After Effects templating, Photoshop/Illustrator production and file tools were contributed
+by **[Dian Maritz](https://github.com/DianMaritz)**, with Derrin Byrne.
 
 ## License
 

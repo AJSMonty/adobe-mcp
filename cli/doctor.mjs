@@ -163,9 +163,11 @@ export async function collectChecks(flags = {}) {
     }
   }
 
-  const { barrowsInstalled, SUPERSEDED_BY_BARROWS } = await import("../core/barrows.mjs");
-  if (barrowsInstalled())
-    add("info", "Barrows AE Bridge", `installed: ${[...SUPERSEDED_BY_BARROWS].join(", ")} are hidden so Claude uses the Barrows After Effects tools`, "Set ADOBE_MCP_BARROWS=keep to show them anyway.");
+  const { companionInstalled, companionId, SUPERSEDED_BY_COMPANION } = await import("../core/ae-companion.mjs");
+  if (companionInstalled())
+    add("info", "After Effects companion", `${companionId()} is installed: ${[...SUPERSEDED_BY_COMPANION].join(", ")} are hidden so Claude uses its After Effects tools`, "Unset ADOBE_MCP_AE_COMPANION to show them.");
+  else if (companionId())
+    add("info", "After Effects companion", `ADOBE_MCP_AE_COMPANION is set to ${companionId()}, but that extension isn't installed, so all AE tools are shown`);
 
   if (IS_MAC && (installed.ae || installed.ps || installed.ai))
     add(

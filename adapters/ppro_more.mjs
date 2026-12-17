@@ -1,5 +1,5 @@
 // Premiere Pro: editing tools + Adobe Media Encoder (driven through Premiere's encoder API).
-// Ported from the Barrows line of adobe-mcp (contributions by Derrin Byrne).
+// Contributed by Dian Maritz, with Derrin Byrne.
 import { z } from "zod";
 import path from "node:path";
 import { runJSX } from "../core/bridge.mjs";
