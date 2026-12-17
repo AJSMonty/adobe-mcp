@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.1
+- Three more single-app editions on npm: `premierepro-mcp` (Premiere Pro, with Media Encoder exports), `adobe-indesign-mcp` (InDesign) and `media-encoder-mcp` (Media Encoder, through Premiere). Same code as the full package, with only that app's tools switched on.
+- Single-app editions that need the MCP Bridge panel now show the one-line install in their README.
+
 ## 1.5.0
 - **After Effects connects by itself.** The MCP Bridge panel now also runs inside After Effects and starts when AE opens. Scripts go through it, so there's no "Allow Scripts to Write Files" setting to switch on and no macOS Automation prompt. Without the panel, the old route still works.
 - **Premiere connects by itself too:** the panel starts when Premiere opens, and a script error now comes back straight away instead of after a timeout.

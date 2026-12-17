@@ -4,7 +4,14 @@
     "app": "After Effects",
     "apps": "ae",
     "pitch": "compositions, layers, keyframes, expressions, effects, text, frame previews and Render Queue output",
-    "keywords": ["after-effects", "adobe-after-effects", "after-effects-mcp", "motion-graphics", "animation", "expressions"],
+    "keywords": [
+      "after-effects",
+      "adobe-after-effects",
+      "after-effects-mcp",
+      "motion-graphics",
+      "animation",
+      "expressions"
+    ],
     "tryIt": [
       "Create a 1920x1080 comp called Promo with a headline that slides in, then show me frame 30.",
       "Add a wiggle expression to the selected layer's position and render the comp to my Desktop."
@@ -15,7 +22,13 @@
     "app": "Photoshop",
     "apps": "ps",
     "pitch": "documents, layers, selections, adjustments, filters, actions, inline previews and PNG/JPG/PSD export",
-    "keywords": ["photoshop", "adobe-photoshop", "photoshop-mcp", "image-editing", "photo-editing"],
+    "keywords": [
+      "photoshop",
+      "adobe-photoshop",
+      "photoshop-mcp",
+      "image-editing",
+      "photo-editing"
+    ],
     "tryIt": [
       "Turn the open photo into blueprint line art on a dark blue background and show me a preview.",
       "Run my 'Web Export' action on the active document and save a layered PSD next to it."
@@ -26,7 +39,13 @@
     "app": "Illustrator",
     "apps": "ai",
     "pitch": "artboards, layers, paths, type, colour, inline previews and SVG/PNG/PDF export",
-    "keywords": ["illustrator", "adobe-illustrator", "illustrator-mcp", "vector", "svg"],
+    "keywords": [
+      "illustrator",
+      "adobe-illustrator",
+      "illustrator-mcp",
+      "vector",
+      "svg"
+    ],
     "tryIt": [
       "List the artboards in the open document and export each one as an SVG.",
       "Draw a 6-colour palette swatch row on a new artboard and show me a preview."
@@ -37,7 +56,13 @@
     "app": "Character Animator",
     "apps": "ch,ps",
     "pitch": "rig-ready puppet PSDs built in Photoshop with the full auto-rig layer taxonomy (eyes, pupils, blinks, brows, 14 mouth visemes, limbs)",
-    "keywords": ["character-animator", "adobe-character-animator", "character-animator-mcp", "puppet", "lip-sync"],
+    "keywords": [
+      "character-animator",
+      "adobe-character-animator",
+      "character-animator-mcp",
+      "puppet",
+      "lip-sync"
+    ],
     "tryIt": [
       "Build a Character Animator puppet PSD for a cartoon fox with blinking eyes and all 14 visemes.",
       "Show me the layer naming Character Animator needs to auto-rig a puppet."
@@ -48,10 +73,76 @@
     "app": "Substance 3D Painter",
     "apps": "substance,textures",
     "pitch": "Python remote scripting: texture sets, layer stacks, mesh-map bakes and PBR texture export, plus free CC0 texture libraries",
-    "keywords": ["substance-painter", "substance-3d-painter", "substance-painter-mcp", "pbr", "texturing", "3d"],
+    "keywords": [
+      "substance-painter",
+      "substance-3d-painter",
+      "substance-painter-mcp",
+      "pbr",
+      "texturing",
+      "3d"
+    ],
     "tryIt": [
       "Bake mesh maps for every texture set, then export PBR Metallic Roughness maps to my workspace.",
       "Find a free mossy rock texture on Poly Haven and download it at 2k."
+    ]
+  },
+  {
+    "name": "premierepro-mcp",
+    "app": "Premiere Pro",
+    "apps": "ppro",
+    "pitch": "insert and trim clips, markers, captions from .srt, MOGRTs with their fields filled, relinking, frame previews, Dynamic Link to After Effects and exports through Media Encoder",
+    "keywords": [
+      "premiere-pro",
+      "premiere",
+      "adobe-premiere-pro",
+      "premierepro-mcp",
+      "premiere-pro-mcp",
+      "video-editing",
+      "media-encoder"
+    ],
+    "setup": "Premiere is reached through a small MCP Bridge panel. Install it once, then restart Premiere; it starts by itself from then on:",
+    "tryIt": [
+      "Put the three clips from my Selects bin on V1 in order and add a marker at each cut.",
+      "Import captions.srt onto the active sequence and export it as H.264 with Media Encoder."
+    ]
+  },
+  {
+    "name": "adobe-indesign-mcp",
+    "app": "InDesign",
+    "apps": "id",
+    "pitch": "layouts, named text frames, paragraph styles, links and missing fonts, PDF/PNG/JPG export, page previews and Data Merge from a spreadsheet",
+    "keywords": [
+      "indesign",
+      "adobe-indesign",
+      "adobe-indesign-mcp",
+      "indesign-mcp",
+      "data-merge",
+      "desktop-publishing",
+      "layout"
+    ],
+    "tryIt": [
+      "Fill the Headline and Price frames on page 1, then export a press-quality PDF.",
+      "Run a data merge of prices.csv into this template and save the PDF to my Desktop."
+    ]
+  },
+  {
+    "name": "media-encoder-mcp",
+    "app": "Media Encoder",
+    "apps": "ppro",
+    "pitch": "queue sequences and files with any encoder preset, list presets, and keep Premiere free while Media Encoder renders (plus the Premiere Pro tools it works through)",
+    "keywords": [
+      "media-encoder",
+      "adobe-media-encoder",
+      "media-encoder-mcp",
+      "ame",
+      "encoding",
+      "video-export",
+      "premiere-pro"
+    ],
+    "setup": "Media Encoder is reached through Premiere Pro, so Premiere needs the small MCP Bridge panel. Install it once, then restart Premiere:",
+    "tryIt": [
+      "Encode every .mov in my Renders folder to H.264 with the Match Source preset.",
+      "Queue the active Premiere sequence in Media Encoder as a 1080p YouTube export."
     ]
   }
 ]
